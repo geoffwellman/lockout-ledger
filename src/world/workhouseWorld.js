@@ -1066,14 +1066,19 @@ export class WorkhouseWorld {
 
     // Aligned Crimson Optical Visor Slit right under top-hat brim
     this.visorMat = new THREE.MeshBasicMaterial({ color: 0xff1e2d });
-    this.visorSlit = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.065, 0.14), this.visorMat);
-    this.visorSlit.position.set(0, 5.28, 0.49);
+    this.visorSlit = new THREE.Mesh(new THREE.BoxGeometry(.425,.056,.031), this.visorMat);
+    this.visorSlit.position.set(0,5.303,.44);
 
     this.eyeGlow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: this.makeRadialGlowTexture('#ff2812'), blending: THREE.AdditiveBlending,
       depthWrite: false, opacity:.78
     }));
-    this.eyeGlow.position.set(0,5.28,.9);
+    this.eyeGlow.position.set(0,5.303,.55);
+    // Track the visitor along the red slit before the heavier skull turns.
+    this.scanner=new THREE.Mesh(new THREE.BoxGeometry(.057,.048,.011),
+      new THREE.MeshBasicMaterial({color:0xffcaaa,toneMapped:false}));
+    this.scanner.position.z=.022;
+    this.visorSlit.add(this.scanner);
     const optics = new THREE.Group();
     this.overseerBodyPivot.add(optics);
     optics.add(this.visorSlit, this.eyeGlow);

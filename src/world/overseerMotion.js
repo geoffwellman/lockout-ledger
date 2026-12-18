@@ -74,6 +74,24 @@ export function animateOverseer(world, dt, time, focus) {
   pose('L_Forearm',-.21 - .97*check + .06*breath - .89*inspect - .72*bow - .44*rig.dance-.19*brace,-.7*inspect-.93*bow-.94*check,-.25*bow);
   pose('L_Hand',-.16*inspect-.36*tap,.23*bow+.25*check,.16*inspect-.3*check);
 
+  // Curl the actual finger bones of the free hand as the load comes on.
+  // The stamping hand switches to a fitted hydraulic grip during pickup.
+  for(const side of ['R_','L_']){
+    const sign=side==='R_'?1:-1;
+    const force=side==='R_' ? .1+.42*reach+.12*offer : .14+.6*brace+.36*check;
+    for(let i=0;i<4;i++){
+      const finger=side+'Hand'+['Index','Middle','Ring','Pinky'][i];
+      const curl=force*(1+.11*i)+quiet*.055*Math.sin(time*2.4-i*.61);
+      pose(finger+'1',-.31*curl,0,.47*sign*curl);
+      pose(finger+'2',-.45*curl,0,.59*sign*curl);
+    }
+    pose(side+'HandThumb1',-.26*force,sign*.15*force,-sign*.34*force);
+  }
+  const lock=clamp(2.6*(gazeTarget-rig.look)-.58*reach+.34*check,-1,1);
+  const eye=world.scanner;
+  eye.position.x=damp(eye.position.x,reducedMotion?0:.168*lock,21,dt);
+  eye.scale.x=1+.83*inspect+1.25*strike;
+  world.eyeGlow.position.x=eye.position.x;
   world.visorSlit.scale.y = 1-.65*inspect-.34*check+.86*world.visorFlash;
   world.eyeGlow.visible = !world.cloutPassMode && !world.humanOverride;
   world.eyeGlow.scale.set(1.3+focus+.6*world.visorFlash, .56+focus*.5, 1);

@@ -38,7 +38,7 @@ function hollowBowl(doc) {
 }
 
 for (const [id, size] of Object.entries({
-  ration_overseer: 1024, orphan_developer: 768, gaslamp_lantern: 512, rusty_403_ticket: 768,
+  orphan_developer: 768, gaslamp_lantern: 512, rusty_403_ticket: 768,
   terms_optic: 512, register_case: 512, teleprinter: 768, petition_box: 512, brass_token_bowl: 768,
   ration_ladle: 256, pressure_dial: 256, air_register: 256
 })) {
@@ -54,7 +54,8 @@ for (const [id, size] of Object.entries({
   bytes += (await stat('public' + path)).size;
   manifest.models[id] = path;
 }
-// The hero is packed separately from the original Tripo master.
+// Keep the current performance rigs. The older source GLB has no finger joints.
+manifest.models.ration_overseer='/assets/models/ration_overseer.glb';
 manifest.models.revoked='/assets/models/revoked.glb';
 for(const file of await readdir('public/assets/models')){
   if (/^queue_[a-z]+[.]glb$/.test(file)) manifest.models[file.slice(0,-4)]='/assets/models/'+file;

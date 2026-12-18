@@ -49,7 +49,7 @@ function sentry(world,parent,side,yaw,eyes){
   const rig=captureSkeletonRig(model);
   model.traverse(m=>{if(m.isMesh)m.castShadow=false;});
   const lens=new T.Mesh(new T.BoxGeometry(.236,.039,.085),eyes);
-  lens.position.set(0,5.28*height/6.1,.25);
+  lens.position.set(0,5.303*height/6.1,.209);
   model.add(lens);
   rig?.bones.Head?.bone.attach(lens);
   model.position.set(side*3.83,.46,2.12);
