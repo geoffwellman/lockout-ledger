@@ -157,7 +157,9 @@ export class DenialPress {
     const quiet = w.reducedMotion;
     const arcHeight = quiet ? .08 : .44;
     const square = smooth(t,-.285,-.035)*(1-smooth(t,.345,.72));
-    const offset = (quiet ? .66 : 1.32)*this.reach*(1-square);
+    const flourish=quiet ? 0 : this.reason==='billing' ? .32*Math.sin(10*t)*this.load :
+      this.reason==='repeat' ? -.47*this.lift : 0;
+    const offset = ((quiet ? .66 : 1.32)+flourish)*this.reach*(1-square);
     this.die.position.set(-2.34*retract-.39*arc-offset,
       deck + 1.24*(1-this.strike) + (quiet ? .34 : 1.46)*this.lift
         - .18*this.load + arcHeight*arc - 2.98*(1-draw),

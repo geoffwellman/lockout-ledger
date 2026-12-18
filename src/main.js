@@ -1078,6 +1078,7 @@ async function boot() {
     document.getElementById('telegram-text').textContent = '“Sir, even your engineer has confirmed my suspension.”';
     telegram.hidden = false;
     stampBanner.classList.remove('visible');
+    world.press.reason='letter';
     world.press.start(3.2, () => {
       telegram.hidden = true;
       pleaBusy = false;
@@ -1670,6 +1671,7 @@ async function boot() {
       pleaBusy = true;
       const appeal = appealAt(world.playerPos.x);
       chosenModel = appeal.model;
+      world.press.reason='first';
       world.press.file(appeal);
       receiptMeter.style.setProperty('--catch-left', (1 - appeal.end / burnTime) * 100 + '%');
       receiptMeter.style.setProperty('--catch-right', (1 - appeal.start / burnTime) * 100 + '%');
@@ -1706,6 +1708,7 @@ async function boot() {
       pleaBusy = true;
       world.receipt.visible = false;
       audio.playVoice('plea_act2', { bus: 'player' });
+      world.press.reason='billing';
       world.press.plead(instantForTest ? .08 : 3.35, () => {
         pleaBusy = false;
         recordDenial();
@@ -1770,6 +1773,7 @@ async function boot() {
     } else if (act === 4) {
       pleaBusy = true;
       audio.playVoice('plea_act4', { bus: 'player' });
+      world.press.reason='repeat';
       world.press.plead(instantForTest ? .08 : 2.7, () => {
         pleaBusy = false;
         const exIdx = act4Idx;

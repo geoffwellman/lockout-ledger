@@ -58,11 +58,13 @@ export function animateOverseer(world, dt, time, focus) {
   pose('Waist',lean*.39,twist*.36,roll*.42);
   pose('Spine01',lean*.34,twist*.35,roll*.32);
   pose('Spine02',lean*.27,twist*.29,roll*.26);
-  const gaze = rig.look*(1-.72*reach) - twist - .19*reach + .4*ladle + .29*headShake;
+  const disdain=press.reason==='repeat'?inspect*quiet:0;
+  const audit=press.reason==='billing'?inspect:0;
+  const gaze = -.44*disdain+.16*audit*Math.sin(t*9)+rig.look*(1-.72*reach) - twist - .19*reach + .4*ladle + .29*headShake;
   const dip = pitch - .76*lean + .12*inspect + .25*reach - .12*lift + .13*follow*quiet
     + .26*bow + .13*nod + .24*check + .055*tap;
   pose('NeckTwist01',dip*.32,gaze*.32);
-  pose('Head',dip*.68,gaze*.68,.23*inspect - .12*ladle - .08*headShake - .19*sway);
+  pose('Head',dip*.68-.31*disdain,gaze*.68,.3*audit+.23*inspect - .12*ladle - .08*headShake - .19*sway);
 
   // Load the right shoulder and drive the elbow down. The free arm braces
   // during the stroke and folds across the chest for a VIP.
@@ -71,7 +73,7 @@ export function animateOverseer(world, dt, time, focus) {
   pose('R_Forearm',-.13 - .67*offer - .045*breath - .32*reach - .21*lift + .41*strike + .12*kick - .46*rig.dance,.18*reach,.13*reach-.23*offer);
   pose('R_Hand',.24*lift - .21*strike + .14*kick+.2*offer,.18*reach+.21*offer,.15*recoil-.36*offer);
   pose('L_Upperarm',-.14 - .55*check - .31*inspect - .24*reach - .76*bow - .54*rig.dance - .4*sway,0,-.12+.22*reach-.26*brace+.19*offer);
-  pose('L_Forearm',-.21 - .97*check + .06*breath - .89*inspect - .72*bow - .44*rig.dance-.19*brace,-.7*inspect-.93*bow-.94*check,-.25*bow);
+  pose('L_Forearm',-.55*disdain-.21 - .97*check + .06*breath - .89*inspect - .72*bow - .44*rig.dance-.19*brace,-.7*inspect-.93*bow-.94*check,-.25*bow);
   pose('L_Hand',-.16*inspect-.36*tap,.23*bow+.25*check,.16*inspect-.3*check);
 
   // Curl the actual finger bones of the free hand as the load comes on.
@@ -81,7 +83,8 @@ export function animateOverseer(world, dt, time, focus) {
     const force=side==='R_' ? .1+.42*reach+.12*offer : .14+.6*brace+.36*check;
     for(let i=0;i<4;i++){
       const finger=side+'Hand'+['Index','Middle','Ring','Pinky'][i];
-      const curl=force*(1+.11*i)+quiet*.055*Math.sin(time*2.4-i*.61);
+      const point=side==='L_' && i===0 ? audit : 0;
+      const curl=(1-point)*force*(1+.11*i)+.24*audit*(i>0&&side==='L_'?1:0)+quiet*.055*Math.sin(time*2.4-i*.61);
       pose(finger+'1',-.31*curl,0,.47*sign*curl);
       pose(finger+'2',-.45*curl,0,.59*sign*curl);
     }

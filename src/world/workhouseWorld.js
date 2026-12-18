@@ -1,3 +1,4 @@
+import { inspection, pressureLines } from './inspection.js';
 import { bootShadows } from './grounding.js';
 import {skirtPost} from './aisle.js';
 import { Stride } from './stride.js';
@@ -213,6 +214,8 @@ export class WorkhouseWorld {
     this.updatePost = postalProps(this);
     this.press = new DenialPress(this);
     this.drivePress=hydraulics(this);
+    this.inspect=inspection(this);
+    this.flexLines=pressureLines(this);
     this.contactShade = new THREE.MeshBasicMaterial({
       color:0x140d0a,map:this.makeRadialGlowTexture('#ffffff'),transparent:true,
       opacity:.94,depthWrite:false
@@ -2295,6 +2298,7 @@ export class WorkhouseWorld {
     animateOverseer(this,dt,timeSec,focus);
     this.press.pose();
     this.drivePress();
+    this.flexLines();
 
     // 9. Distance-Faded Fellow Developer Placards + Skeletal Idle/Dance + [F] Highlight Ring
     let closestOrphan = null;
@@ -2409,6 +2413,7 @@ export class WorkhouseWorld {
 
     this.archiveLights(timeSec);
     this.thirdPerson.frame(this,dt,timeSec,closestOrphanObj?.pos);
+    this.inspect();
     this.groundCast();
     this.hatch.frame(dt,moving);
     this.moveSun(this.camera.position.z);

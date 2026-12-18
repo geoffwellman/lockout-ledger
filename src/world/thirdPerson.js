@@ -90,7 +90,7 @@ export class ThirdPerson {
     const offering=press.active && press.offerDuration>2 && press.time<Math.min(-1.48,1.56-press.offerDuration);
     const plea=offering ? press.offerDuration+press.time : 0;
     const close=(world.cinematic && !offering) || world.receipt.visible || !world.bowlRig.visible ||
-      (world.pleaAnim>0 && this.delivery==null) || world.bowlGemsGroup.visible || world.usingPost;
+      (world.pleaAnim>0 && !offering && this.delivery==null) || world.bowlGemsGroup.visible || world.usingPost;
     this.root.visible=this.enabled && (!close || celebrating);
     if(!this.root.visible){
       this.yaw=moving?heading:world.yaw+Math.PI;
