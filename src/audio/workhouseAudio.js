@@ -216,7 +216,8 @@ export class WorkhouseAudio {
       }
 
       if (bus === 'whisper') {
-        this.stopGroup(this.whisperNodes);
+        // Let the reply overlap only the last syllable of the first take.
+        if(!queue.reply)this.stopGroup(this.whisperNodes);
         const src = this.ctx.createBufferSource();
         src.buffer = buffer;
 
@@ -243,6 +244,10 @@ export class WorkhouseAudio {
         panner.connect(wet).connect(this.reverbNode);
         this.whisperNodes.push(src);
         queue.actor.speaking=length;
+        if(this.answer?.first===queue.actor){
+          this.answer.second.listening=length;
+          this.nextWhisper=this.answer.at=performance.now()+length*1000-180;
+        }
         src.start(now,offset,length);
         return;
       }
@@ -313,14 +318,14 @@ export class WorkhouseAudio {
     this.stopGroup(this.whisperNodes);
   }
 
-  playQueueLine(actor,take,distant=false) {
+  playQueueLine(actor,take,distant=false,reply=false) {
     if(!distant){
       this.stopQueueVoices();
       this.nextWhisper=performance.now()+7500;
     }
     if(!take.clip || this.muted)return;
     this.playVoice(take.clip,{bus:'whisper',pan:(distant ? .61 : .22)*Math.sign(actor.pos.x),
-      queue:{actor,take,distant}});
+      queue:{actor,take,distant,reply}});
   }
 
   maybePlayQueueWhisper(actor,queue) {
@@ -332,10 +337,11 @@ export class WorkhouseAudio {
       this.answer=null;
       if(now-at>900 || (actor!==first && actor!==second))return;
       this.nextWhisper=now+13000;
-      this.playQueueLine(second,queueLine(second.voice??second.variant,false,true),true);
+      first.listening=3.1;
+      this.playQueueLine(second,queueLine(second.voice??second.variant,false,true),true,true);
       return;
     }
-    const second=queue.find(o=>o!==actor && !o.isVip && o.pos.z===actor.pos.z);
+    const second=queue.find(o=>o!==actor && !o.isVip && (o.row??o.pos.z)===(actor.row??actor.pos.z));
     const take=queueLine(actor.voice??actor.variant,false,true);
     const duration=take.duration || this.voiceBuffers.get(take.clip)?.duration || 5.4;
     this.nextWhisper=now+(second ? duration*1000+450 : 11000);

@@ -213,7 +213,12 @@ export function bindCast(assets,model,name,height){
     const dy=prop==='drives'?-.048:prop==='bowl'?-.016:0;
     left(width,y+dy+roll*width,z-.092,.34);
     const rest=y+dy-roll*width;
-    if(prop==='laptop' && habit>.001){
+    if(prop==='laptop' && habit<=.05 && activity>0){
+      // Hammer refresh in bursts between lifting a hand to the headset.
+      const key=activity*(1-T.MathUtils.smoothstep(habit,0,.05));
+      const tap=.5+.5*Math.sin(time*37);
+      right(width-key*(.087+.032*Math.cos(time*7)),rest+key*(.045+.033*tap),z-.092+.065*key,.34+key,.09,1-key);
+    }else if(prop==='laptop' && habit>.001){
       // The ear follows the animated skull, including the turn towards a visitor.
       ear.copy(headOffset);mount.worldToLocal(head.localToWorld(ear));
       const mix=T.MathUtils.smoothstep(habit,.05,.74);

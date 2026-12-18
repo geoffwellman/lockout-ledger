@@ -146,6 +146,9 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   const slump=gesture(heard,.32,1.16,3.1)*energy;
   const speaking=actor.speaking=Math.max(0,(actor.speaking??0)-dt);
   const aside=Math.max(slump,energy*smoothstep(speaking,0,.45));
+  const panic=energy*gesture(heard,.08,.46,1.58)*(sentry?.26:1);
+  const collapse=rig.profile?.prop==='bowl'&&!actor.rally ? energy*gesture(heard,.36,.92,3.04) : 0;
+  const shuffle=actor.shuffle??0;
   const startled = energy*flinch;
   const beat = (danceBeat ?? 0)*Math.PI + .23*Math.sin(phase);
   const groove = Math.sin(beat);
@@ -176,11 +179,11 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   const lead = Math.abs(left-right);
   const stride = reach*(left+right)*.5;
   const crouch = variant===2 ? .046 : 0;
-  const dip = scale*(.006+stance*stance+crouch+bounce+energy*(.04*lead+.015*(1+sway)+.115*flinch+.096*mix*(.5+.5*groove)));
+  const dip = scale*(.32*collapse+.046*panic+.026*shuffle+.006+stance*stance+crouch+bounce+energy*(.04*lead+.015*(1+sway)+.115*flinch+.096*mix*(.5+.5*groove)));
   bodyPivot.position.set(0,-dip,stride);
   if(actor.shade)actor.shade.position.z=stride;
-  placeFoot(pose,legs[0],reach*left-stride+stance*scale,dip+.079*energy*scale*Math.sin(left*Math.PI));
-  placeFoot(pose,legs[1],reach*right-stride-stance*scale,dip+scale*(bounce+.079*energy*Math.sin(right*Math.PI)));
+  placeFoot(pose,legs[0],reach*left-stride+stance*scale,dip+.092*Math.sin(shuffle*Math.PI)+.079*energy*scale*Math.sin(left*Math.PI));
+  placeFoot(pose,legs[1],reach*right-stride-stance*scale,dip+.085*shuffle+scale*(bounce+.079*energy*Math.sin(right*Math.PI)));
 
   // Shared hand targets keep the appeal slip, which is skinned into both hands,
   // level even when the shoulders rise and the forearms draw it close to read.
@@ -247,6 +250,14 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
       case 'slate': nod+=.32*read; raise=.57*read+.28*ask; break;
     }
   }
+  const argue=energy*smoothstep(speaking,.04,.41);
+  const reply=energy*smoothstep(actor.listening??0,.02,.51);
+  actor.listening=Math.max(0,(actor.listening??0)-dt);
+  raise+=.22*argue*(1+Math.sin(time*8))+.36*panic;
+  nod+=.14*argue*Math.sin(time*11)+.38*collapse;
+  scan+=side*(.45*reply+.28*argue)+.28*reply*Math.sin(time*8);
+  bend+=.48*collapse-.27*panic+.14*argue;
+  lean+=side*(.16*panic+.12*reply);
   const rhythm = Math.sin(beat*.5);
   const pitch = energy*T.MathUtils.lerp(bend+.052*sway+.13*greet,.12*groove,mix)-.26*startled+.19*slump;
   const twist = turn*.46 + energy*T.MathUtils.lerp(.21*Math.sin(clock*1.82),.53*rhythm,mix);

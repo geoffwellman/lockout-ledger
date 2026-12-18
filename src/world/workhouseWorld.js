@@ -1389,6 +1389,7 @@ export class WorkhouseWorld {
         g.add(shade);
         this.lightMaterials(g);
         const actor={
+          row:z, lineStep:0,
           group: g, detail:this.assets.queueSkins.get(skin?.geometry),
           bodyPivot, glow, variant, height, skin, shade,
           rig,
@@ -1799,6 +1800,9 @@ export class WorkhouseWorld {
     this.visorFlash = 1.0;
     this.overseerRecoil = 1.0;
     this.queueReaction=0;
+    for(const actor of this.orphans){
+      if(actor.row!=null)actor.lineStep=Math.min(2,actor.lineStep+1);
+    }
     this.shakeAmount = 0.42;
     this.velZ = knockbackStrength;
   }
@@ -2310,6 +2314,15 @@ export class WorkhouseWorld {
       if (this.rallyTime > 7) this.rallyTime = -1;
     }
     for (const o of this.orphans) {
+      // Each rejection releases one notch of the queue. Move the
+      // collision centre, voice source and inspector along with the feet.
+      if(o.lineStep && !this.reducedMotion){
+        const age=(this.queueReaction??6)-1.68-(o.row+15)*.028;
+        const l=THREE.MathUtils.smoothstep(age,0,.4);
+        const r=THREE.MathUtils.smoothstep(age,.37,.8);
+        o.group.position.z=o.pos.z=o.row-.34*(o.lineStep-1+.5*(l+r));
+        o.shuffle=(l-r);
+      }
       const x = o.pos.x-this.playerPos.x, z = o.pos.z-this.playerPos.z;
       const d2 = x*x+z*z;
       const ahead = -x*Math.sin(this.camera.rotation.y)-z*Math.cos(this.camera.rotation.y);
