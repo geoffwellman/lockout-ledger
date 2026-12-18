@@ -45,10 +45,10 @@ export async function loadPetitioner(assets) {
   const hero=!!assets.models.revoked;
   const id=hero?'revoked':'incognito_petitioner';
   if(!hero){
-  assets.petitionerLoad ??= assets.gltfLoader.loadAsync(assets.manifest.models[id] || '/assets/models/'+id+'.glb')
-    .then(gltf=>assets.models[id]=gltf.scene)
-    .catch(error=>{assets.petitionerLoad=null; throw error;});
-  await assets.petitionerLoad;
+    assets.petitionerLoad ??= assets.gltfLoader.loadAsync(assets.manifest.models[id] || '/assets/models/'+id+'.glb')
+      .then(gltf=>assets.models[id]=gltf.scene)
+      .catch(error=>{assets.petitionerLoad=null; throw error;});
+    await assets.petitionerLoad;
   }
   const model=assets.instantiate(id,1.83,{alignBottom:true,rotY:-Math.PI/2});
   const rig=hero?arenaRig(model):captureSkeletonRig(model);

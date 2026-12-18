@@ -114,3 +114,23 @@ export function queueLine(variant, signing, greeting=false) {
   }
   return {role,line,clip:recorded.includes(id) ? id : null,offset:0,duration:0};
 }
+
+// Existing studio takes, paired by meaning. Start on either side of the
+// aisle, but let the line with the setup go first.
+const exchanges=[
+  [[0,0],[5,3]], // The billing cycle / another month on the card
+  [[4,3],[3,1]], // The front of the queue / Earth rotated
+  [[1,0],[3,1]], // You saw it, right? / No, Earth rotated
+  [[1,3],[2,3]], // Practising aloud / the rate limit hunts by sound
+  [[0,2],[2,3]], // Counting rivets / Shh
+  [[4,0],[2,0]]  // Try again later / spinner cornered
+];
+export function exchange(a,b){
+  const va=a.voice??a.variant,vb=b.voice??b.variant;
+  for(const [[first,i],[last,j]] of exchanges){
+    if(!(first===va && last===vb || first===vb && last===va))continue;
+    const take=(voice,index)=>({role:scripts[voice].role,line:scripts[voice].lines[index],
+      clip:queueClipId(voice,index),offset:0,duration:0});
+    return {first:first===va?a:b,second:first===va?b:a,opening:take(first,i),reply:take(last,j)};
+  }
+}

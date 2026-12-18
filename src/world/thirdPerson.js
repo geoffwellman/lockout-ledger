@@ -97,7 +97,7 @@ export class ThirdPerson {
       this.turn=this.tail=this.yawSpeed=0;
       return;
     }
-    if(this.delivery>=.48 && this.delivery!=null){
+    if(this.delivery>=.48){
       const box=this.parcel;
       if(!box.visible){
         const hand=this.root.getObjectByName('Exhibits');

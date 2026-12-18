@@ -173,7 +173,7 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   // Some lean on the rail, others hang back with one shoe well ahead.
   // Keep the offset through both steps so the planted shoe never slides.
   const march=actor.march;
-  const marching=march!=null;
+  const marching=march!=null && actor.group.position.z> -15.49;
   const stance = actor.isVip||marching ? 0 : .102*Math.sin(phase*2.13);
   const reach = marching ? .52 : (sentry?.13:1)*(actor.isVip ? .095 : .24+.09*Math.cos(phase*2.47))*scale*energy;
   const gait=marching ? Math.cos(march*9.7+phase) : 0;

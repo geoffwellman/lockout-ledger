@@ -1,4 +1,4 @@
-import { queueLine } from '../world/queueLines.js';
+import { queueLine,exchange } from '../world/queueLines.js';
 /**
  * Workhouse 403 — Master Voice, Automaton DSP, Cathedral Reverb & Foley SFX Engine
  * Combines studio ElevenLabs MP3 character lines (routed through custom Web Audio
@@ -333,20 +333,22 @@ export class WorkhouseAudio {
     if (!this.ctx || this.muted || now<this.nextWhisper) return;
     // Only answer if the listener stayed in earshot of this pair.
     if (this.answer) {
-      const {first,second,at}=this.answer;
+      const {first,second,at,reply}=this.answer;
       this.answer=null;
       if(now-at>900 || (actor!==first && actor!==second))return;
       this.nextWhisper=now+13000;
       first.listening=3.1;
-      this.playQueueLine(second,queueLine(second.voice??second.variant,false,true),true,true);
+      this.playQueueLine(second,reply??queueLine(second.voice??second.variant,false,true),true,true);
       return;
     }
-    const second=queue.find(o=>o!==actor && !o.isVip && (o.row??o.pos.z)===(actor.row??actor.pos.z));
-    const take=queueLine(actor.voice??actor.variant,false,true);
+    const partner=queue.find(o=>o!==actor && !o.isVip && (o.row??o.pos.z)===(actor.row??actor.pos.z));
+    const pair=partner && exchange(actor,partner);
+    const first=pair?.first??actor,second=pair?.second??partner;
+    const take=pair?.opening??queueLine(first.voice??first.variant,false,true);
     const duration=take.duration || this.voiceBuffers.get(take.clip)?.duration || 5.4;
     this.nextWhisper=now+(second ? duration*1000+450 : 11000);
-    if(second)this.answer={first:actor,second,at:this.nextWhisper};
-    this.playQueueLine(actor,take,true);
+    if(second)this.answer={first,second,at:this.nextWhisper,reply:pair?.reply};
+    this.playQueueLine(first,take,true);
   }
 
   // ==================== CONTINUOUS WORKHOUSE SOUNDSCAPE ====================

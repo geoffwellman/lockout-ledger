@@ -53,7 +53,8 @@ export function bootShadows(world) {
     for(const actor of world.orphans){
       if(!actor.group.visible||!actor.cast||actor.isVip)continue;
       const d=actor.pos.distanceToSquared(world.playerPos);
-      if(d<121)feet(actor.rig,1-smoothstep(d,64,121));
+      if(actor.march!=null)feet(actor.rig,1);
+      else if(d<121)feet(actor.rig,1-smoothstep(d,64,121));
     }
     batch.instanceMatrix.needsUpdate=true;
   };

@@ -77,7 +77,7 @@ function posePetitioner(hero,run,beat,reduced,bounce,hurt) {
   const freeze=scan && run.signal==='STOP';
   const crossing=stage==='opening' && !reduced;
   const distance=hero.root.position.z-.48;
-  const swing=crossing?Math.sin(distance*3.19):reduced ? 0 : bounce*(steps%2 ? 1 : -1);
+  const swing=crossing ? Math.sin(distance*3.74) : reduced ? 0 : bounce*(steps%2 ? 1 : -1);
   const glance=reduced ? 0 : T.MathUtils.clamp(lane-visualLane,-1,1);
   const sidestep=Math.sin(Math.min(1,Math.abs(glance))*pi);
   const paid=stage==='paid' && !reduced ? Math.sin(pi*smooth(t,0,.48)) : 0;
@@ -88,7 +88,14 @@ function posePetitioner(hero,run,beat,reduced,bounce,hurt) {
   for(let i=0;i<2;i++){
     const step=i ? swing : -swing;
     const lift=(i ? glance<0 : glance>0) ? .105*sidestep : 0;
-    placeFoot(pose,legs[i],.17*step,drop+lift+.14*Math.max(0,step));
+    if(crossing){
+      // Plant the foot through the front half of each distance-driven step.
+      const u=(-distance/1.68+i*.5+.22)%1;
+      const gait=smooth(-distance,0,.4)*(1-smooth(-distance,9.55,10.06));
+      const air=Math.max(0,(u-.4)/.6);
+      const advance=u<.4 ? .5-u/.4 : smooth(air,0,1)-.5;
+      placeFoot(pose,legs[i],gait*.58*advance,drop+gait*.147*Math.sin(pi*air));
+    }else placeFoot(pose,legs[i],.17*step,drop+lift+.14*Math.max(0,step));
   }
   pose('Waist',pitch,.12*swing,-.14*glance);
   pose('Head',-.08-.11*Number(freeze)-.21*paid+.37*miss+.04*Math.sin(beat*3),
