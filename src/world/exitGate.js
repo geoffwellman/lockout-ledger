@@ -1,3 +1,4 @@
+import {daybreak} from './daybreak.js';
 import * as T from 'three';
 import { brickPier } from './masonry.js';
 import { fittings } from './foundry.js';
@@ -20,7 +21,7 @@ function sign(parent,iron,text,width,height,y,z,round=false){
     for(const r of [237,220]){c.beginPath();c.arc(0,0,r,0,2*pi);c.stroke();}
     c.font='bold 64px Georgia';c.fillText('EXIT',0,-82);
     c.font='bold 175px Georgia';c.fillText(text,0,61);
-    c.fillStyle='#ff9575';c.font='bold 32px monospace';c.fillText('BY PERMIT ONLY',0,123);
+    c.fillStyle='#ff9575';c.font='bold 32px monospace';c.fillText(text==='404'?'CASE NOT FOUND':'BY PERMIT ONLY',0,123);
   }else{
     c.strokeRect(-501,-72,1002,144);
     c.font='bold 86px Georgia';c.fillText(text,0,28,909);
@@ -39,6 +40,7 @@ function sign(parent,iron,text,width,height,y,z,round=false){
       emissiveMap:map,emissive:0xffffff,emissiveIntensity:.72}));
   mesh.position.set(0,y,z);
   parent.add(mesh);
+  return mesh;
 }
 
 // Each clerk has an independent skeleton but shares the main model's buffers.
@@ -86,10 +88,26 @@ export function buildExitGate(world,yaw){
   eyes.color.multiplyScalar(3);
   const box=material=>fittings(root,new T.BoxGeometry(),material,false);
   const piers=fittings(root,brickPier(.96,8,1.1),world.brick,false);
-  const frame=box(iron),trim=box(brass),door=box(enamel),lit=box(glow);
-  const studs=fittings(root,new T.SphereGeometry(1,8,5),brass,false);
+  const frame=box(iron),trim=box(brass),lit=box(glow);
+  const hub=new T.Group(),leaves=[];
+  root.add(hub);
+  const passage=daybreak();
+  root.add(passage);
+  // Extend the floor past the real threshold, keeping the skyline well
+  // beyond the coat even on the final frame of the walk.
+  const bridge=new T.Mesh(new T.BoxGeometry(7.12,.14,3.4),iron);
+  bridge.position.set(0,-.072,-1.75);
+  root.add(bridge);
+  passage.position.set(0,3.58,-3.07);
+  passage.scale.x=1.64;
+  for(const side of [-1,1]){
+    const jamb=new T.Mesh(new T.BoxGeometry(.32,7.3,3.34),enamel);
+    jamb.position.set(3.59*side,3.65,-1.41);
+    root.add(jamb);
+  }
+  const hubPins=fittings(hub,new T.SphereGeometry(1,8,5),brass,false);
   const arch=fittings(root,new T.TorusGeometry(1,.021,8,68,pi),casting,false);
-  const ring=fittings(root,new T.TorusGeometry(1,.048,8,64),casting,false);
+  const ring=fittings(hub,new T.TorusGeometry(1,.048,8,64),casting,false);
   const pins=box(eyes);
   const bolts=[];
   const disk=new T.Mesh(new T.CircleGeometry(4.22,72,0,pi),wheel);
@@ -102,13 +120,21 @@ export function buildExitGate(world,yaw){
     frame(2.69*Math.sin(a),7.4+2.69*Math.cos(a),.43,.108,2.84,.11,0,0,-a);
   }
   for(const side of [-1,1]){
-    door(side*1.74,3.62,.25,3.46,7.24,.26);
-    for(const x of [.12,1.74,3.37])frame(side*x,3.64,.39,.114,7.13,.106);
-    lit(side*.042,3.6,.42,.034,7.18,.03);
+    const leaf=new T.Group();
+    root.add(leaf);
+    leaves.push({leaf,side});
+    const rails=fittings(leaf,new T.BoxGeometry(),iron,false);
+    const panel=fittings(leaf,new T.BoxGeometry(),enamel,false);
+    const seam=fittings(leaf,new T.BoxGeometry(),glow,false);
+    const rivets=fittings(leaf,new T.SphereGeometry(1,8,5),brass,false);
+    panel(side*1.74,3.62,.25,3.46,7.24,.26);
+    for(const x of [.12,1.74,3.37])rails(side*x,3.64,.39,.114,7.13,.106);
+    seam(side*.042,3.6,.42,.034,7.18,.03);
     for(const y of [.33,1.28,5.72,6.96]){
-      frame(side*1.74,y,.5,3.44,.25,.21);
-      for(let j=0;j<7;j++)studs(side*(.22+j*.5),y,.605,.054,.054,.04);
+      rails(side*1.74,y,.5,3.44,.25,.21);
+      for(let j=0;j<7;j++)rivets(side*(.22+j*.5),y,.605,.054,.054,.04);
     }
+    for(const batch of [rails,panel,seam,rivets])batch.finish();
     // Twin piers, door jambs and narrow, backlit side galleries.
     for(const x of [3.89,6.92]){
       piers(side*x,4,.56,1,1,1);
@@ -141,27 +167,39 @@ export function buildExitGate(world,yaw){
   for(const r of [1.04,1.27])ring(0,3.6,.95,r,r,1.52);
   for(let j=0;j<12;j++){
     const a=pi*j/6;
-    studs(1.16*Math.sin(a),3.6+1.16*Math.cos(a),1.02,.056,.056,.042);
+    hubPins(1.16*Math.sin(a),3.6+1.16*Math.cos(a),1.02,.056,.056,.042);
   }
   const lock=new T.Mesh(new T.CylinderGeometry(1.27,1.27,.32,64),iron);
   lock.rotation.x=pi/2;
   lock.position.set(0,3.6,.84);
-  root.add(lock);
-  sign(root,ironImage,'403',1.99,1.99,3.6,1.02,true);
-  for(const batch of [frame,trim,lit,door,piers,studs,arch,ring,pins])batch.finish();
+  hub.add(lock);
+  const closed=sign(hub,ironImage,'403',1.99,1.99,3.6,1.02,true);
+  const escaped=sign(hub,ironImage,'404',1.99,1.99,3.6,1.02,true);
+  escaped.visible=false;
+  hubPins.finish();
+  for(const batch of [frame,trim,lit,piers,arch,ring,pins])batch.finish();
   const guards=[-1,1].map(s=>sentry(world,root,s,yaw,eyes));
   const direction=new T.Vector3();
-  let previous=-1;
+  let previous=-1,wasOpen=false;
   return (dt,time)=>{
     const z=world.playerPos.z;
     // Skinned GLBs bypass individual frustum culling. Skip the entire
     // assembly when the player is looking down the aisle at the main desk.
-    root.visible=z>48 || world.camera.getWorldDirection(direction).z>-.34;
+    const escape=world.verdict?.escape??-1;
+    const open=smoothstep(escape,.6,1.62);
+    for(const {leaf,side} of leaves)leaf.position.x=side*3.53*open;
+    world.rearWall.position.z=escape>=0?69.26:66.2;
+    hub.visible=escape<1;
+    hub.position.y=5.26*smoothstep(escape,.24,1.08);
+    escaped.visible=passage.visible=escape>=0;
+    closed.visible=escape<0;
+    root.visible=escape>=0 || z>48 || world.camera.getWorldDirection(direction).z>-.34;
     if(!root.visible)return;
-    const lock=world.reducedMotion ? 1 : smoothstep(z,51,56);
-    if(lock!==previous){
+    const lock=escape>=0 ? 1-smoothstep(escape,.04,.46) : world.reducedMotion ? 1 : smoothstep(z,51,56);
+    if(lock!==previous || wasOpen!==(escape>=0)){
+      wasOpen=escape>=0;
       for(const {bolt,side} of bolts)bolt.position.x=side*(3.38-1.29*lock);
-      eyes.color.setHex(0xff3115).multiplyScalar(1.6+lock*2.4);
+      eyes.color.setHex(escape>=0?0x50ffce:0xff3115).multiplyScalar(1.6+lock*2.4);
       previous=lock;
     }
     for(const guard of guards)guard?.(dt,time,lock);

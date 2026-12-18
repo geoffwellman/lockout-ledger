@@ -32,9 +32,9 @@ export function pipework(world){
   scene.add(drops,rings);
   const badTube=new T.Color();
   return time=>{
-    if(world.reducedMotion)time=0;
+    if(world.reducedMotion)time=1;
     const cycle=time%8.4;
-    const flicker=cycle<.28?.45+.32*Math.cos(cycle*45):1;
+    const flicker=cycle<.28 ? .45+.32*Math.cos(cycle*45) : 1;
     tubes.setColorAt(2,badTube.setRGB(.42*flicker,.86*flicker,1.26*flicker));
     tubes.instanceColor.needsUpdate=true;
     let count=0;

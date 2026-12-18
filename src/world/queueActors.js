@@ -172,18 +172,21 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   // while the other shoe stays planted. Keep the VIP on their small platform.
   // Some lean on the rail, others hang back with one shoe well ahead.
   // Keep the offset through both steps so the planted shoe never slides.
-  const stance = actor.isVip ? 0 : .102*Math.sin(phase*2.13);
-  const reach = (sentry?.13:1)*(actor.isVip ? .095 : .24+.09*Math.cos(phase*2.47))*scale*energy;
-  const left = smoothstep(t,.06,.55)-smoothstep(t,4.61,5.14);
-  const right = smoothstep(t,.52,1.02)-smoothstep(t,4.16,4.68);
+  const march=actor.march;
+  const marching=march!=null;
+  const stance = actor.isVip||marching ? 0 : .102*Math.sin(phase*2.13);
+  const reach = marching ? .52 : (sentry?.13:1)*(actor.isVip ? .095 : .24+.09*Math.cos(phase*2.47))*scale*energy;
+  const gait=marching ? Math.cos(march*9.7+phase) : 0;
+  const left = marching ? .5+.5*gait : smoothstep(t,.06,.55)-smoothstep(t,4.61,5.14);
+  const right = marching ? .5-.5*gait : smoothstep(t,.52,1.02)-smoothstep(t,4.16,4.68);
   const lead = Math.abs(left-right);
   const stride = reach*(left+right)*.5;
   const crouch = variant===2 ? .046 : 0;
-  const dip = scale*(.32*collapse+.046*panic+.026*shuffle+.006+stance*stance+crouch+bounce+energy*(.04*lead+.015*(1+sway)+.115*flinch+.096*mix*(.5+.5*groove)));
+  const dip = scale*((marching ? .048 : 0)+.32*collapse+.046*panic+.026*shuffle+.006+stance*stance+crouch+bounce+energy*(.04*lead+.015*(1+sway)+.115*flinch+.096*mix*(.5+.5*groove)));
   bodyPivot.position.set(0,-dip,stride);
   if(actor.shade)actor.shade.position.z=stride;
-  placeFoot(pose,legs[0],reach*left-stride+stance*scale,dip+.092*Math.sin(shuffle*Math.PI)+.079*energy*scale*Math.sin(left*Math.PI));
-  placeFoot(pose,legs[1],reach*right-stride-stance*scale,dip+.085*shuffle+scale*(bounce+.079*energy*Math.sin(right*Math.PI)));
+  placeFoot(pose,legs[0],reach*left-stride+stance*scale,dip+.092*Math.sin(shuffle*Math.PI)+(marching ? .093*Math.max(0,Math.sin(march*9.7+phase)):0)+.079*energy*scale*Math.sin(left*Math.PI));
+  placeFoot(pose,legs[1],reach*right-stride-stance*scale,dip+(marching ? .093*Math.max(0,-Math.sin(march*9.7+phase)):0)+.085*shuffle+scale*(bounce+.079*energy*Math.sin(right*Math.PI)));
 
   // Shared hand targets keep the appeal slip, which is skinned into both hands,
   // level even when the shoulders rise and the forearms draw it close to read.

@@ -33,7 +33,9 @@ export class Verdict {
     this.kind=kind;
     this.done=done;
     this.elapsed=0;
-    this.duration=this.world.reducedMotion ? 1.45 : kind==='collective' ? 4 : 3.25;
+    this.escape=-1;
+    this.march=-1;
+    this.duration=this.world.reducedMotion ? 1.45 : kind==='collective' ? 9.55 : kind==='restored' ? 6.95 : 3.94;
     this.tint.setHex(colors[kind]);
     if(kind!=='denied') {
       const {press}=this.world;
@@ -46,11 +48,19 @@ export class Verdict {
   advance(dt){
     if(!this.kind)return;
     this.elapsed+=dt;
+    if(!this.world.reducedMotion && this.kind!=='denied'){
+      const union=this.kind==='collective';
+      const cut=union?6.3:3.7;
+      if(union)this.march=this.elapsed-3.34;
+      if(this.elapsed>=cut && this.escape<0)this.world.audio.playIronDoorUnbolt();
+      this.escape=this.elapsed-cut;
+    }
     if(this.elapsed<this.duration)return;
     if(this.kind!=='denied'&&!this.world.reducedMotion){
       this.returnModels(this.duration,this.kind==='collective');
     }
     this.kind=null;
+    this.escape=this.march=-1;
     this.world.scene.fog.color.copy(this.neutral);
     this.done();
     this.done=null;
@@ -60,7 +70,7 @@ export class Verdict {
   frame(){
     const {world:w,kind,elapsed:t,duration,shade}=this;
     const {press,camera,reducedMotion}=w;
-    shade.visible=press.active && press.reach>.72;
+    shade.visible=press.active && press.reach>.72 && !press.contact.visible;
     if(shade.visible){
       shade.material.opacity=press.strike*.86+.1*press.reach;
       shade.scale.set(1.36-.32*press.strike,1,.68);

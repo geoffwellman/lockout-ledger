@@ -75,7 +75,9 @@ function posePetitioner(hero,run,beat,reduced,bounce,hurt) {
   const {stage,elapsed:t,steps,lane,visualLane}=run;
   const scan=steps<8;
   const freeze=scan && run.signal==='STOP';
-  const swing=reduced ? 0 : bounce*(steps%2 ? 1 : -1);
+  const crossing=stage==='opening' && !reduced;
+  const distance=hero.root.position.z-.48;
+  const swing=crossing?Math.sin(distance*3.19):reduced ? 0 : bounce*(steps%2 ? 1 : -1);
   const glance=reduced ? 0 : T.MathUtils.clamp(lane-visualLane,-1,1);
   const sidestep=Math.sin(Math.min(1,Math.abs(glance))*pi);
   const paid=stage==='paid' && !reduced ? Math.sin(pi*smooth(t,0,.48)) : 0;
@@ -822,6 +824,7 @@ export function createChamber(world) {
     const opening=stage==='opening';
     const after=arena||stage==='desk'||stage==='summon'||stage==='won';
     const door=stage==='door'||opening;
+    const walk=opening && !reduced ? smooth(t,.61,4.49) : 0;
     const reveal=stage==='summon' && !reduced ? smooth(t,.38,1.36) : arena ? 1 : 0;
     const strike=stage==='strike';
     const defeat=strike && hits===3 && !reduced ? smooth(t,.83,1.53) : 0;
@@ -846,7 +849,11 @@ export function createChamber(world) {
       facing=reduced ? goalYaw : T.MathUtils.damp(facing,goalYaw,10,dt);
       hero.root.scale.setScalar(hero===petitioner ? 1.16 : 1);
       hero.root.position.set(2*(reduced ? lane : run.visualLane),0,targetZ+.26*recoilStep);
-      hero.root.rotation.y=facing;
+      if(opening && !reduced){
+        hero.root.position.z=.48-10.06*walk;
+        hero.root.position.x=.42*Math.sin(walk*pi);
+      }
+      hero.root.rotation.y=opening&&!reduced ? pi*smooth(t,.18,.85) : facing;
       hero.body.position.set(0,.028*Math.sin(beat*4)+.13*bounce,0);
       hero.body.rotation.z=.12*bounce*(steps%2 ? 1 : -1)+hurt*.42;
       if (hero.rig?.carry) {
@@ -883,7 +890,7 @@ export function createChamber(world) {
     vault.number.visible=door;
     vault.paid.visible=!scan && !door;
     room.desk.visible=after||opening;
-    room.desk.position.z=-6-(opening&&!reduced ? 5.8*(1-smooth(t,1.27,2.31)) : 0);
+    room.desk.position.z=opening&&!reduced ? -12.35 : -6;
     room.desk.position.y=-2.98*reveal*(1-defeat);
     room.bell.scale.y=stage==='summon' ? .76-.31*Math.sin(t*22)*Math.exp(-4*t) : .76;
     const theme=arena?'arena':scan?'scan':door?'door':!after?'billing':stage==='won'?'won':stage==='desk'?'desk':'terms';
@@ -1131,6 +1138,13 @@ export function createChamber(world) {
     previousTime=time;
     camera.position.set(0,4.18+reveal*.42-.98*framing,10.24-push);
     camera.lookAt(0,1.65+reveal*.38-.025*framing,-3.6);
+    if(opening&&!reduced){
+      const follow=smooth(t,.27,1.42);
+      camera.position.z-=follow*(5.75+9.74*walk);
+      camera.position.x=follow*(1.24-.86*walk);
+      camera.position.y=T.MathUtils.lerp(camera.position.y,1.74,follow);
+      camera.lookAt(0,1.65,-3.6-9.14*walk);
+    }
     camera.updateProjectionMatrix();
   }
   return {scene,camera,pose};

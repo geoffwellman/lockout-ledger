@@ -114,7 +114,7 @@ export function buildTrapdoor(world){
       enter=done;
     },
     frame(dt,moving){
-      root.visible=world.playerPos.z>28;
+      root.visible=world.playerPos.z>28 || world.verdict.escape>=0;
       if(!root.visible)return;
       // Once deliberately unlatched, the shaft stays available for this run.
       if(released && open<1){

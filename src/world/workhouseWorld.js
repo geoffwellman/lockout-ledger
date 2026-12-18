@@ -1,3 +1,4 @@
+import { curtainCall } from './finale.js';
 import { pipework } from './pipework.js';
 import { inspection, pressureLines } from './inspection.js';
 import { bootShadows } from './grounding.js';
@@ -583,6 +584,7 @@ export class WorkhouseWorld {
     rearWall.position.set(0, hallH / 2, 66.2);
     rearWall.rotation.y = Math.PI;
     this.scene.add(rearWall);
+    this.rearWall=rearWall;
     this.hatch=buildTrapdoor(this);
     this.tickExit=buildExitGate(this,MODEL_YAW.overseer);
 
@@ -2330,10 +2332,27 @@ export class WorkhouseWorld {
         o.group.position.z=o.pos.z=o.row-.34*(o.lineStep-1+.5*(l+r));
         o.shuffle=(l-r);
       }
+      const march=this.verdict.march;
+      if(!o.isVip && march>=0 && this.verdict.escape<0){
+        // Stage the moving crowd independently of saved collision positions.
+        const t=Math.max(0,march-.011*(o.row+15));
+        const lane=1.02+.96*(Math.round(o.phase/.85/2)%2);
+        const side=Math.sign(o.pos.x);
+        const surge=THREE.MathUtils.smoothstep(t,0,1.15);
+        o.group.position.x=THREE.MathUtils.lerp(o.pos.x,side*lane,surge);
+        o.group.position.z=Math.max(-15.5,o.pos.z-3.25*t);
+        o.group.rotation.y=side*Math.PI+side*.48*(1-surge);
+        o.march=t;
+      }else if(o.march!=null){
+        o.group.position.set(o.pos.x,0,o.pos.z);
+        o.group.rotation.y=o.baseYaw;
+        o.march=null;
+      }
       const x = o.pos.x-this.playerPos.x, z = o.pos.z-this.playerPos.z;
       const d2 = x*x+z*z;
       const ahead = -x*Math.sin(this.camera.rotation.y)-z*Math.cos(this.camera.rotation.y);
       o.group.visible = ahead > -2 && d2 < (this.mobile || this.quality.mode==='low' ? 26*26 : 42*42);
+      if(o.march!=null)o.group.visible=true;
       if (showReports && ahead > 3.8 && d2 < 11*11) {
         o.cardDistance = d2;
         visibleCards.push(o);
@@ -2382,7 +2401,7 @@ export class WorkhouseWorld {
         }
         // Send a wave of raised petitions from the counter to the rear.
         const delay = this.reducedMotion ? 0 : (o.pos.z+15)*.035;
-        o.rally = this.rallyTime >= delay && this.rallyTime < delay+4.6;
+        o.rally = o.march!=null || (this.rallyTime >= delay && this.rallyTime < delay+4.6);
         animateDeveloper(o,dt,timeSec,this.playerPos,this.queueReaction,this.danceBeat,this.reducedMotion);
       }
       const show = visibleCards.includes(o);
@@ -2416,6 +2435,7 @@ export class WorkhouseWorld {
 
     this.archiveLights(timeSec);
     this.thirdPerson.frame(this,dt,timeSec,closestOrphanObj?.pos);
+    curtainCall(this,timeSec);
     this.inspect();
     this.groundCast();
     this.hatch.frame(dt,moving);

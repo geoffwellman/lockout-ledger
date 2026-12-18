@@ -86,7 +86,7 @@ export class ThirdPerson {
     // Keep the token landing in first person. Show relief once all three
     // have landed. The verdict callback and input lock keep their own clock.
     const afterGems=ending.kind==='collective'?2.48:1.97;
-    const celebrating=won && ending.elapsed>afterGems && !world.reducedMotion;
+    const celebrating=won && !(ending.escape>=0 || ending.march>=0) && ending.elapsed>afterGems && !world.reducedMotion;
     const offering=press.active && press.offerDuration>2 && press.time<Math.min(-1.48,1.56-press.offerDuration);
     const plea=offering ? press.offerDuration+press.time : 0;
     const close=(world.cinematic && !offering) || world.receipt.visible || !world.bowlRig.visible ||
