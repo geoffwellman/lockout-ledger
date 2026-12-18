@@ -98,10 +98,11 @@ export function bindRevoked(world){
     const raise=smoothstep(plea,.57,1.22);
     const bow=Math.sin(Math.PI*kneel);
     const angle=phase*2*Math.PI;
-    const swing=Math.cos(angle-.21)*gait;
+    const {strafe=0,forward=1,catchGrip=0,handover=0}=state;
+    const swing=Math.cos(angle-.21)*gait*forward;
     const weight=(1-gait)*Math.sin(time*1.05)*(reduced?0:.023);
     const breath=reduced?0:Math.sin(time*2.36)*(1-gait);
-    const twist=.14*swing+.27*turn+.18*interest+.24*interact;
+    const twist=-.22*strafe*gait+.14*swing+.27*turn+.18*interest+.24*interact;
     const lean=(.078+.122*run)*gait+.46*duck+.012*breath+.24*bow+.08*kneel-.31*hit+.225*slump-.076*cheer+.16*interact+.12*plant+.09*raise;
     const contact=stance(run,duck);
     const cycle=cycleLength(run,duck);
@@ -121,6 +122,17 @@ export function bindRevoked(world){
       }else{
         swingFoot(limb,(t-contact)/(1-contact),run,reach,gait,duck);
       }
+      // Solve in body space. The leading boot opens out and the
+      // trailing boot closes the gap without crossing through its mate.
+      limb.x=limb.s*Math.max(-.099,limb.s*limb.z*strafe);
+      limb.z*=forward;
+      limb.roll*=forward;
+      if(world.vipCarpetGroup?.visible){
+        const x=limb.x+limb.s*.14, yaw=root.rotation.y;
+        const px=root.position.x+x*Math.cos(yaw)+limb.z*Math.sin(yaw);
+        const pz=root.position.z-x*Math.sin(yaw)+limb.z*Math.cos(yaw);
+        limb.lift+=.04*(1-smoothstep(Math.abs(px),1.32,1.44))*(1-smoothstep(pz,55.94,56.06));
+      }
       // The right knee settles onto the paving. The leading foot
       // stays flat and the trailing boot rolls onto the toe.
       limb.z=lerp(limb.z,limb.s<0 ? -.407 : .375,kneel);
@@ -128,12 +140,12 @@ export function bindRevoked(world){
       limb.z+=limb.s*(.18*hit+plantLeg*.13*plant);
       if(limb.s*turn<0)limb.lift+=.047*Math.abs(turn)*gait;
       if(limb.s>0)limb.lift+=.082*hit;
-      const maxHeight=.133+limb.lift+Math.sqrt(.812**2-limb.z**2);
+      const maxHeight=.133+limb.lift+Math.sqrt(Math.max(.01,.812**2-limb.z**2-limb.x**2));
       hips.position.y=Math.min(hips.position.y,maxHeight-.002);
     }
     // Weight shift belongs to the torso. Translating the hip root would
     // also drag a planted foot sideways.
-    spine.rotation.set(lean,twist,-.046*Math.sin(angle)*gait-.135*turn+weight-.044*carry);
+    spine.rotation.set(lean,twist,-.046*Math.sin(angle)*gait-.135*turn-.09*strafe*gait+weight-.044*carry);
     head.rotation.set(-lean-.45*pitch-.016*breath+.22*bow-.25*raise-.18*hit+.39*slump-.28*look+nod,
       -twist+.63*turn+glance+.91*interest,.044*turn-.52*weight);
     for(const {s,arm,fore} of limbs){
@@ -143,8 +155,9 @@ export function bindRevoked(world){
       fore.rotation.x-=.13*look;
       if(s>0){
         // Keep the folder outside the swinging knee and clear of the bowl.
-        arm.rotation.x=lerp(arm.rotation.x,-lean+.14+.19*swing,carry);
+        arm.rotation.x=lerp(arm.rotation.x,-lean+.14+.19*swing,Math.max(carry,handover));
         arm.rotation.z+=.18*carry;
+        arm.rotation.x-=.87*handover+.59*catchGrip;
         fore.rotation.x=lerp(fore.rotation.x,-.29-.37*gait,carry);
       }
       if(s<0){
@@ -169,7 +182,7 @@ export function bindRevoked(world){
     if(bowl)bowl.rotation.set(.18*gait*Math.sin(angle)+.24*plant,.18*turn,.18+angleZ);
     rewards.visible=state.victory>=0;
     if(rewards.visible)rewards.rotation.y=reduced?0:time*.55;
-    showFile(files,carry,reduced?0:gait*Math.sin(angle*2));
+    showFile(files,Math.max(carry,handover),reduced?0:gait*Math.sin(angle*2));
     offer(plea,reduced?0:angleZ);
     skin.apply(state,hips,spine,head,limbs,slump,carry,cheer);
     cloth(reduced?0:tail,time,Math.max(duck,kneel),hips,spine,reduced?0:turn,reduced);

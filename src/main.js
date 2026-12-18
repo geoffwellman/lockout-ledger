@@ -1731,6 +1731,7 @@ async function boot() {
     } else if (act === 3 && collectedShards >= 3) {
       pleaBusy = true;
       audio.playVoice('plea_act3', { bus: 'player' });
+      world.thirdPerson.deliver();
       const beatMs = instantForTest ? 80 : 2100;
 
       setTimeout(() => {

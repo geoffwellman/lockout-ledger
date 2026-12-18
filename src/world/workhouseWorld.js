@@ -1592,7 +1592,8 @@ export class WorkhouseWorld {
 
   collectShard(shard, callbacks, outcome) {
     if (shard.collected) return;
-    if(shard.id!=='receipt')this.thirdPerson.interact(shard.pos);
+    if(outcome)this.thirdPerson.catchAge=0;
+    else this.thirdPerson.interact(shard.pos);
     shard.collected = true;
     shard.group.visible = false;
     this.audio.playShardChime(shard.index);
