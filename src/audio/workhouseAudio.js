@@ -332,11 +332,11 @@ export class WorkhouseAudio {
       this.answer=null;
       if(now-at>900 || (actor!==first && actor!==second))return;
       this.nextWhisper=now+13000;
-      this.playQueueLine(second,queueLine(second.variant,false,true),true);
+      this.playQueueLine(second,queueLine(second.voice??second.variant,false,true),true);
       return;
     }
     const second=queue.find(o=>o!==actor && !o.isVip && o.pos.z===actor.pos.z);
-    const take=queueLine(actor.variant,false,true);
+    const take=queueLine(actor.voice??actor.variant,false,true);
     const duration=take.duration || this.voiceBuffers.get(take.clip)?.duration || 5.4;
     this.nextWhisper=now+(second ? duration*1000+450 : 11000);
     if(second)this.answer={first:actor,second,at:this.nextWhisper};

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T03:28:53.933Z",
+  "generatedAt": "2026-12-18T12:56:07.405Z",
   "clips": {
     "plea_act1": "/assets/audio/voices/plea_act1.mp3",
     "plea_act2": "/assets/audio/voices/plea_act2.mp3",
@@ -48,6 +48,16 @@
     "overseer_clout_5000a": "/assets/audio/voices/overseer_clout_5000a.mp3",
     "overseer_clout_5000b": "/assets/audio/voices/overseer_clout_5000b.mp3",
     "overseer_clout_7500a": "/assets/audio/voices/overseer_clout_7500a.mp3",
-    "overseer_clout_7500b": "/assets/audio/voices/overseer_clout_7500b.mp3"
+    "overseer_clout_7500b": "/assets/audio/voices/overseer_clout_7500b.mp3",
+    "queue_4_0": "/assets/audio/voices/queue_4_0.mp3",
+    "queue_4_1": "/assets/audio/voices/queue_4_1.mp3",
+    "queue_4_2": "/assets/audio/voices/queue_4_2.mp3",
+    "queue_4_3": "/assets/audio/voices/queue_4_3.mp3",
+    "queue_4_4": "/assets/audio/voices/queue_4_4.mp3",
+    "queue_5_0": "/assets/audio/voices/queue_5_0.mp3",
+    "queue_5_1": "/assets/audio/voices/queue_5_1.mp3",
+    "queue_5_2": "/assets/audio/voices/queue_5_2.mp3",
+    "queue_5_3": "/assets/audio/voices/queue_5_3.mp3",
+    "queue_5_4": "/assets/audio/voices/queue_5_4.mp3"
   }
 }

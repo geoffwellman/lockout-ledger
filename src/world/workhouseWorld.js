@@ -1291,6 +1291,7 @@ export class WorkhouseWorld {
     actor.skin=skin;
     actor.detail=this.assets.queueSkins.get(skin.geometry);
     actor.cast=name;
+    actor.voice=rig.profile.voice;
     return true;
   }
 

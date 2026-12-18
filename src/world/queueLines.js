@@ -12,7 +12,7 @@ export const scripts = [
     signed: 'Signed. Quick, countersign before it renews.'
   },
   {
-    role: 'Night shift',
+    role: 'Patch',
     lines: [
       'It went green. For ONE FRAME. You saw it, right?',
       'I slept eight hours. In parallel.',
@@ -22,7 +22,7 @@ export const scripts = [
     signed: 'I signed at three a.m. It’s still three a.m.'
   },
   {
-    role: 'Engineer',
+    role: 'Carrier',
     lines: [
       'Don’t move. I’ve nearly got the spinner cornered.',
       'Put the semicolon back. He knows.',
@@ -32,7 +32,7 @@ export const scripts = [
     signed: 'I signed in pencil. We might need to roll back.'
   },
   {
-    role: 'Archivist',
+    role: 'Clerk',
     lines: [
       'I opened a ticket about my ticket. Now they’re nesting.',
       'The queue moved! No. Earth rotated.',
@@ -40,6 +40,26 @@ export const scripts = [
       'Don’t fold that. That’s load-bearing paperwork.'
     ],
     signed: 'One signature. Three copies. Eat the original.'
+  },
+  {
+    role: 'Elder',
+    lines: [
+      'I was thirty when they told me to try again later.',
+      'My bowl just updated. It holds less now.',
+      'They said I had a lifetime subscription. I think they’re waiting me out.',
+      'I remember when the queue had a front.'
+    ],
+    signed: 'Give me the pen, dear. I’ve outlived three appeals.'
+  },
+  {
+    role: 'Night shift',
+    lines: [
+      'Wait. The hold music just asked me to hold.',
+      'I heard a human breathe. Then they muted him.',
+      'They closed my ticket while I was still typing it.',
+      'That little click? That’s another month on the card.'
+    ],
+    signed: 'Count me in. I’ll put the whole queue on speaker.'
   }
 ];
 
@@ -81,14 +101,14 @@ export function queueLine(variant, signing, greeting=false) {
   const {role, lines, signed} = scripts[variant];
   const index=signing ? lines.length : cursors[variant]%lines.length;
   const id=queueClipId(variant,index);
-  if(greeting && !recorded.includes(id)){
+  if(greeting && takes[variant] && !recorded.includes(id)){
     const choices=takes[variant];
     const [clip,offset,duration,line]=choices[takeIndex[variant]++%choices.length];
     return {role,line,clip,offset,duration};
   }
   if(!signing)cursors[variant]++;
   const line=signing ? signed : lines[index];
-  if(!signing && !recorded.includes(id)){
+  if(!signing && asides[variant] && !recorded.includes(id)){
     const [clip,offset,duration,intro]=asides[variant];
     return {role,line:intro,clip,offset,duration,followUp:line};
   }

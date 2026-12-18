@@ -7,7 +7,10 @@ const result=await build({
   build:{write:false,rollupOptions:{input:'scripts/queue-viewer.js'},modulePreload:false}
 });
 const js=result.output.find(chunk=>chunk.isEntry).code;
-const models={},art={};
+const models={},art={},voices={};
+for(const id of JSON.parse(readFileSync('src/audio/queueTakes.json'))){
+  voices[id]='data:audio/mpeg;base64,'+readFileSync('public/assets/audio/voices/'+id+'.mp3').toString('base64');
+}
 const manifest=JSON.parse(readFileSync('public/assets/models/manifest.json'));
 for(const [id,path] of Object.entries(manifest.models)){
   if(id.startsWith('queue_')||id==='brass_token_bowl')
@@ -19,6 +22,6 @@ for(const name of ['foil','audio','patch','clerk','rack','audit']){
   art[name]='data:image/webp;base64,'+webp.toString('base64');
 }
 const html=readFileSync('Queue-Studio.html','utf8');
-const inline='<script type="module">window.queueFiles='+JSON.stringify({models,art})+';\n'+js.replaceAll('</script','<\\/script')+'</script>';
+const inline='<script type="module">window.queueFiles='+JSON.stringify({models,art,voices})+';\n'+js.replaceAll('</script','<\\/script')+'</script>';
 writeFileSync(process.argv[2]??'Queue-Offline.html',html.replace(
   '<script type="module" src="/scripts/queue-viewer.js"></script>',()=>inline));

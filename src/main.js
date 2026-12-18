@@ -646,7 +646,7 @@ async function boot() {
   function queueReaction(actor, signing = false, greeting = false) {
     if (!actor || actor.isVip || record.active || questActive || pleaBusy || dmBusy || world.cinematic) return;
     const now = performance.now();
-    const take = queueLine(actor.variant, signing, greeting);
+    const take = queueLine(actor.voice??actor.variant, signing, greeting);
     nextGreeting = now + 7500;
     greetAt = 0;
     actor.speaking = 0;

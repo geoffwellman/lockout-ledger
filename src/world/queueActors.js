@@ -132,6 +132,7 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
 
   const scale = height/1.8;
   const energy = reduced ? .36 : 1;
+  const sentry=rig.profile?.prop==='warrant';
   const clock = time*(.88+.17*Math.sin(phase*3.61))+phase*1.52;
   const t = clock%6.4;
   const sway = Math.sin(clock*2.7);
@@ -162,14 +163,14 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   const pulse = nerves*(gesture(tick,0,.12,.64)+gesture(tick,.91,1.02,1.68));
   const twitch = pulse*Math.sin(tick*(21+variant*2));
   const check = nerves*(gesture(tick,.06,.2,.46)-gesture(tick,.92,1.05,1.39));
-  const bounce = (pulse+twitch)*(variant===1 ? .024 : .009);
+  const bounce = (sentry?0:1)*(pulse+twitch)*(variant===1 ? .024 : .009);
 
   // Alternate the leading foot on the return. The body follows the midpoint
   // while the other shoe stays planted. Keep the VIP on their small platform.
   // Some lean on the rail, others hang back with one shoe well ahead.
   // Keep the offset through both steps so the planted shoe never slides.
   const stance = actor.isVip ? 0 : .102*Math.sin(phase*2.13);
-  const reach = (actor.isVip ? .095 : .24+.09*Math.cos(phase*2.47))*scale*energy;
+  const reach = (sentry?.13:1)*(actor.isVip ? .095 : .24+.09*Math.cos(phase*2.47))*scale*energy;
   const left = smoothstep(t,.06,.55)-smoothstep(t,4.61,5.14);
   const right = smoothstep(t,.52,1.02)-smoothstep(t,4.16,4.68);
   const lead = Math.abs(left-right);
@@ -242,7 +243,7 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
       case 'receipt': nod-=.24*read; raise=.18*ask+.28*read+.14*twitch; break;
       case 'laptop': lean+=.09*sway; nod+=.1*Math.sin(clock*5); raise=.12*ask; break;
       case 'drives': bend+=.13*read; raise=.22*ask; lean*=.53; break;
-      case 'warrant': lean*=.18; nod*=.38; raise=.54*greet; break;
+      case 'warrant': lean*=.12; nod*=.19; bend*=.15; scan*=.1; raise=.54*greet; break;
       case 'slate': nod+=.32*read; raise=.57*read+.28*ask; break;
     }
   }
@@ -253,7 +254,7 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   pose('Waist',pitch*.38,twist*.35,tilt*.42);
   pose('Spine01',pitch*.4,twist*.4,tilt*.35);
   pose('Spine02',pitch*.22,twist*.25,tilt*.23);
-  const glance = variant===3 ? .36*ask*Math.sin(clock*10) : .27*Math.sin(clock*2);
+  const glance = sentry ? 0 : variant===3 ? .36*ask*Math.sin(clock*10) : .27*Math.sin(clock*2);
   const yaw = turn*.54 + energy*(glance*(1-listen)-.4*mix*rhythm) - .54*turn*aside + .34*side*aside + scan
     + gaze*idle*(1-aside)*(1-pulse);
   // The clerk's bind pose already looks up at the counter. Bring his
@@ -269,7 +270,7 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   const lift = salute + (1-actor.support)*energy*T.MathUtils.lerp(raise+.14*listen+.2*greet+.09*sway,.42+.41*rhythm,mix)+.47*startled-.19*slump;
   const elbow = energy*T.MathUtils.lerp(fold,.16+.23*groove,mix)+.27*startled;
   if(rig.present){
-    rig.present(clamp(lift+.14*elbow,-.16,1.19),pitch,ask*energy,read*energy,twitch,greet,sway*energy);
+    rig.present(clamp(lift+.14*elbow,-.16,1.19),pitch,ask*energy,read*energy,twitch,greet,sway*energy,clock,reduced?0:(1-mix)*(1-flinch)*(1-actor.support));
     return;
   }
   if(rig.carry){
