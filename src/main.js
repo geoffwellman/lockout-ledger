@@ -1527,10 +1527,12 @@ async function boot() {
 
     // 0. Check Easter Egg Stations first!
     if (world.isNearJukebox()) {
+      world.thirdPerson.interact(world.jukeboxStation.pos);
       triggerQueueDanceEasterEgg();
       return;
     }
     if (world.isNearThirdPartyCrate()) {
+      world.thirdPerson.interact(world.thirdPartyCrate.pos);
       triggerThirdPartyClientEasterEgg();
       return;
     }
@@ -1552,6 +1554,7 @@ async function boot() {
         );
         return;
       }
+      world.thirdPerson.interact(pod.pos);
       world.triggerCloutPodiumBurst(pod);
       addArtificialClout(pod.gain, pod.title, pod.stuntMsg);
       updatePleaButtonUI();

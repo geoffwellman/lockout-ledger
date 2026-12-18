@@ -13,6 +13,9 @@ export class Stride {
   run=0;
   duck=0;
   speed=0;
+  plant=0;
+  plantLeg=1;
+  lastSpeed=0;
   dx=0;
   dz=0;
   moving=false;
@@ -37,9 +40,17 @@ export class Stride {
     const speed=distance/Math.max(.0001,dt);
     const wasMoving=this.moving;
     this.moving=speed>.09;
+    // The collision capsule stops on release. Only the figure absorbs the
+    // last step, on the boot that was closest to the ground at release.
+    this.plant=damp(this.plant,0,this.moving?21:8,dt);
+    if(wasMoving && !this.moving && !bracing){
+      this.plant=clamp(this.lastSpeed/5,0,1);
+      this.plantLeg=this.phase<.5?1:-1;
+    }
+    this.lastSpeed=speed;
     this.duck=damp(this.duck,crouch?1:0,17,dt);
     this.run=damp(this.run,speed>4.1?1:0,14,dt);
-    this.gait=damp(this.gait,this.moving?clamp(speed/1.5,0,1):0,this.moving?25:16,dt);
+    this.gait=damp(this.gait,this.moving?clamp(speed/1.5,0,1):0,this.moving?22:12,dt);
     if(!this.moving){
       this.speed=0;
       return;

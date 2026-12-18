@@ -65,7 +65,7 @@ export function playerSkin(model,clips){
   return {mount,apply(state,hips,spine,head,limbs,slump,carry,cheer){
     const {time=0,phase=0,gait=0,run=0,duck=0,hit=0,plea=0,turn=0,reduced=false}=state;
     sample(phase,gait,run,reduced?0:time);
-    const action=Math.max(duck,hit,smoothstep(plea,0,.17),smoothstep(cheer,0,.26));
+    const action=Math.max(duck,hit,state.plant??0,smoothstep(plea,0,.17),smoothstep(cheer,0,.26));
     const custom=motion.length ? action : 1;
     pose('Hips',neutral);
     pelvis.bone.position.copy(rest);
@@ -93,7 +93,7 @@ export function playerSkin(model,clips){
       pose(side+'Leg',rx.setFromAxisAngle(xAxis,shin),lock);
       pose(side+'Foot',rx.setFromAxisAngle(xAxis,roll-thigh-shin),lock);
       pose(side+'ToeBase',neutral,lock);
-      const control=Math.max(custom,s>0?carry:0,.59*slump,Math.abs(turn)*.52);
+      const control=Math.max(custom,s<0?(state.interact??0):0,s>0?carry:0,.59*slump,Math.abs(turn)*.52);
       pose(side+'Shoulder',neutral,control);
       pose(side+'Arm',arm.quaternion,control);
       pose(side+'ForeArm',fore.quaternion,control);

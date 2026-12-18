@@ -1580,6 +1580,7 @@ export class WorkhouseWorld {
 
   collectShard(shard, callbacks, outcome) {
     if (shard.collected) return;
+    if(shard.id!=='receipt')this.thirdPerson.interact(shard.pos);
     shard.collected = true;
     shard.group.visible = false;
     this.audio.playShardChime(shard.index);
@@ -2363,7 +2364,7 @@ export class WorkhouseWorld {
     callbacks?.onNearbyOrphan?.(closestOrphan, closestOrphanObj);
 
     this.archiveLights(timeSec);
-    this.thirdPerson.frame(this,dt,timeSec);
+    this.thirdPerson.frame(this,dt,timeSec,closestOrphanObj?.pos);
     this.hatch.frame(dt,moving);
     this.moveSun(this.camera.position.z);
     this.composer.render();

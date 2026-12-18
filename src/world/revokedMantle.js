@@ -66,7 +66,7 @@ export function mantle(parent){
         const t=j/down,r=rows[j],prev=rows[j-1];
         const wave=Math.sin(9*time-t*6);
         const target=.079+duck*(.18+.69*t)+wind*(.31+.79*t+.18*wave*t);
-        const bend=turn*wind*.92+wind*.17*Math.sin(time*6-5*t);
+        const bend=-turn*(.17+.68*wind)*t+wind*.17*Math.sin(time*6-5*t);
         if(reset){
           r.angle=target;r.sway=bend;r.velocity=r.spin=0;
           continue;

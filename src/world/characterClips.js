@@ -7,7 +7,7 @@ function track(times,values){
   return t=>curve.evaluate(t)[0];
 }
 export function characterClips(){
-  const sag=track([0,.18,.48,1.14,2.2,3.1],[0,.29,1,.84,.54,.47]);
+  const sag=track([0,.14,.49,1.14,2.2,3.1,4.7],[0,.12,1,.86,.54,.46,0]);
   const shake=track([0,.43,.69,.99,1.35,1.71,2.25],[0,0,-.23,.21,-.14,.05,0]);
   const glance=track([0,1,1.24,1.89,2.08,3.5,3.92,4.6,5.1,6],[0,0,-.31,-.27,0,0,.24,.21,0,0]);
   const relief=track([0,.2,.51,.86,1.22,1.6],[0,.17,1,.92,.81,.75]);
@@ -16,7 +16,7 @@ export function characterClips(){
   return ({denial=-1,victory=-1,counter=0,files=0,carry=0},time,gait,reduced,plea,hit)=>{
     const free=(1-MathUtils.smoothstep(plea,0,.31))*(1-hit);
     const rest=free*(1-gait);
-    const loss=denial<0 || victory>=0 ? 0 : reduced ? .46 : sag(denial);
+    const loss=denial<0 || victory>=0 ? 0 : reduced ? .46*sag(denial) : sag(denial);
     result.slump=loss*free*(1-.67*gait);
     result.look=counter*free;
     result.glance=reduced?0:rest*(shake(denial)+glance(time%6)*(.22+.78*counter));

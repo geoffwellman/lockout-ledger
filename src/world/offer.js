@@ -10,13 +10,17 @@ export function offerBowl(bowl,spine,limbs){
   const pole=new T.Vector3(),elbow=new T.Vector3(),upperDir=new T.Vector3();
   const lowerDir=new T.Vector3(),restPalm=new T.Vector3(),up=new T.Quaternion();
   const foreRotation=new T.Quaternion(),inverse=new T.Quaternion();
-  return (seconds)=>{
+  return (seconds,sway=0)=>{
     if(!bowl)return;
     const lift=smoothstep(seconds,.24,1.19);
     const centre=smoothstep(seconds,.24,.78);
     bowl.position.set(-.169*(1-centre),-.113+.729*lift,.176+.408*lift+.102*Math.sin(centre*Math.PI));
     bowl.scale.setScalar(1+.38*centre);
-    if(seconds<=0)return;
+    if(seconds<=0){
+      bowl.position.x+=.076*Math.sin(sway);
+      bowl.position.y+=.076*(1-Math.cos(sway));
+      return;
+    }
     bowl.rotation.set(.13*lift,0,.18*(1-centre));
     for(const {s,arm,fore} of limbs){
       const weight=s<0?smoothstep(seconds,0,.24):smoothstep(seconds,.32,.79);

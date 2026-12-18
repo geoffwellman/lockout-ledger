@@ -16,6 +16,9 @@ export class ThirdPerson {
     this.enabled=new URLSearchParams(location.search).get('view')!=='first';
     this.turn=0;
     this.tail=0;
+    this.yawSpeed=0;
+    this.useTime=0;
+    this.interest=0;
     this.yaw=Math.PI;
     this.boom=1;
     this.carry=0;
@@ -42,9 +45,15 @@ export class ThirdPerson {
     return clamp(t,0,1);
   }
 
-  frame(world,dt,time){
+  interact(position){
+    this.useTime=.74;
+    this.useTarget=position;
+  }
+
+  frame(world,dt,time,nearby){
     if(!this.root)return;
     const {playerPos:p,camera,stride}=world;
+    this.useTime=Math.max(0,this.useTime-dt);
     const {moving,heading,phase,gait,run,duck}=stride;
     // Offer in third person, then cut on the ram entering the frame.
     // The original press clock owns both the stamp and the ticket.
@@ -63,7 +72,7 @@ export class ThirdPerson {
     this.root.visible=this.enabled && (!close || celebrating);
     if(!this.root.visible){
       this.yaw=moving?heading:world.yaw+Math.PI;
-      this.turn=this.tail=0;
+      this.turn=this.tail=this.yawSpeed=0;
       return;
     }
     const portrait=camera.aspect<.85;
@@ -98,11 +107,27 @@ export class ThirdPerson {
     // The camera can orbit a stationary actor. Keep the last heading
     // even when the player releases a sideways or backwards input.
     if(celebrating)this.yaw=aim+Math.PI;
-    const delta=(offering?aim+Math.PI:heading)-this.yaw;
-    const angle=Math.atan2(Math.sin(delta),Math.cos(delta));
-    const turn=clamp(angle*(1-Math.exp(-21*dt)),-17*dt,17*dt);
-    if(offering || moving || gait>.1)this.yaw+=turn;
-    this.turn=damp(this.turn,moving?clamp(angle,-1,1):0,12,dt);
+    const action=this.useTime ? Math.sin(Math.PI*this.useTime/.74)**2 : 0;
+    const target=this.useTime ? this.useTarget : nearby;
+    const facing=target ? Math.atan2(target.x-p.x,target.z-p.z) : this.yaw;
+    const delta=(offering?aim+Math.PI:moving?heading:this.useTime?facing:heading)-this.yaw;
+    let angle=Math.atan2(Math.sin(delta),Math.cos(delta));
+    if(Math.abs(angle)>3.04 && Math.abs(this.yawSpeed)>1)angle=Math.sign(this.yawSpeed)*Math.abs(angle);
+    const steering=offering||moving||gait>.12||this.useTime>0;
+    // Integrate a critically damped turn with shortest-arc wrap. The head
+    // leads a turn while the shoulder camera stays under mouse control.
+    if(steering){
+      const rate=offering?16:moving?22:13;
+      const falloff=Math.exp(-rate*dt);
+      const impulse=this.yawSpeed-rate*angle;
+      const step=angle+(-angle+impulse*dt)*falloff;
+      this.yawSpeed=clamp((this.yawSpeed-rate*impulse*dt)*falloff,-15,15);
+      this.yaw+=clamp(step,-15*dt,15*dt);
+    }else this.yawSpeed=0;
+    const gaze=Math.atan2(Math.sin(facing-this.yaw),Math.cos(facing-this.yaw));
+    const attend=target && !offering && !celebrating && Math.abs(gaze)<1.66;
+    this.interest=damp(this.interest,attend?clamp(gaze,-.85,.85)*(1-.72*gait):0,9,dt);
+    this.turn=damp(this.turn,moving?clamp(this.yawSpeed/11,-1,1):0,14,dt);
     this.tail=damp(this.tail,gait*(.62+.38*run),gait>this.tail?8:5,dt);
     this.root.position.set(p.x,0,p.z);
     this.root.rotation.y=this.yaw;
@@ -118,7 +143,8 @@ export class ThirdPerson {
     this.carry=damp(this.carry,files?1:0,12,dt);
     const counter=(1-smoothstep(p.z,-10,-4))*smoothstep(Math.cos(this.yaw-aim-Math.PI),.25,.91);
     this.pose({phase,gait,run,duck,pitch,time,reduced:world.reducedMotion,turn:this.turn,
-      tail:this.tail,plea,hit,files,carry:this.carry,denial:this.denial,counter,
+      plant:world.reducedMotion?0:stride.plant,plantLeg:stride.plantLeg,
+      interest:this.interest,interact:action,tail:this.tail,plea,hit,files,carry:this.carry,denial:this.denial,counter,
       victory:celebrating ? ending.elapsed-afterGems : -1});
   }
 }
