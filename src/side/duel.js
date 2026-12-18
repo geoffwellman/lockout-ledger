@@ -1,7 +1,7 @@
 // World metres along the diameter of the ring. The attack patterns are
 // split by seal. A counter opens only after the entire sequence clears.
-const normal = [['low'], ['high','rush'], ['stamp','low']];
-const hardMode = [['low','high'], ['high','rush'], ['stamp','low','rush']];
+const normal = [['low'], ['high','rush'], ['stamp','low','rush']];
+const hardMode = [['low','high'], ['high','rush'], ['stamp','high','low','rush']];
 const edge = -6.6, speed = 6.8, jumpDuration = 1.04, clearance = .78;
 export const strideLength = 2.72;
 const dashDuration = .2;

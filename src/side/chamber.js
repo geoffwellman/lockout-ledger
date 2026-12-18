@@ -1,3 +1,4 @@
+import {sealBarricade} from './sealBarricade.js';
 import {loadPetitioner} from '../world/petitioner.js';
 import {loadBoxer} from './boxer.js';
 import {createTornTerms} from './tornTerms.js';
@@ -92,6 +93,7 @@ function posePetitioner(hero,run,beat,reduced,bounce,hurt) {
     .27*Math.sin(beat*1.68)+.5*glance,.075*swing);
   const lift=.11+.035*Math.sin(beat*3)+.54*paid+.42*hurt+(freeze ? .17 : 0);
   carry(lift,-pitch-.22*paid);
+  hero.coat?.(pitch,.12*swing,beat,.43*bounce,0,reduced);
 }
 
 function makeDisguise(scene,world) {
@@ -768,6 +770,7 @@ export function createChamber(world) {
   scene.add(fragments);
   const court=group(scene);
   const tear=createTornTerms(court);
+  const shatter=sealBarricade(court);
   let boxer,petitioner;
   const catchPoint=new T.Vector3();
   loadPetitioner(world.assets).then(actor=>{
@@ -831,6 +834,7 @@ export function createChamber(world) {
     const victory=boxer && strike && hits===3 ? t : -1;
     if(hero.rim)hero.rim.value=arena ? 1.22 : 0;
     if(arena) {
+      shatter(run,reduced);
       poseFighter(hero,run,reduced);
       tear(victory,hero.rightGrip,hero.leftGrip,reduced);
       facing=hero.root.rotation.y;
@@ -1109,7 +1113,11 @@ export function createChamber(world) {
       camera.fov=T.MathUtils.lerp(camera.fov,46+27*portrait,close);
       camera.position.set(focus,T.MathUtils.lerp(3.35+2.3*portrait,2.25,close),
         T.MathUtils.lerp(12.8-1.55*trackZoom-.41*recoil,7.4,close));
-      camera.lookAt(focus,2.14-.38*close,0);
+      // Swing past the defeated Terms, then punch in on the actual rip.
+      const rip=close*smooth(victory,1.1,1.45)*(1-smooth(victory,1.57,2.36));
+      camera.position.x+=close*(1.66-2.74*smooth(victory,.78,2.89));
+      camera.position.z-=rip*.97;
+      camera.lookAt(focus,2.14-.38*close+.21*rip,0);
       camera.updateProjectionMatrix();
       previousTime=time;
       return;
