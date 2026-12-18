@@ -1,0 +1,18 @@
+{
+  "models": {
+    "ration_overseer": "/assets/models/ration_overseer.glb",
+    "orphan_developer": "/assets/models/orphan_developer.glb",
+    "gaslamp_lantern": "/assets/models/gaslamp_lantern.glb",
+    "rusty_403_ticket": "/assets/models/rusty_403_ticket.glb",
+    "terms_optic": "/assets/models/terms_optic.glb",
+    "register_case": "/assets/models/register_case.glb",
+    "teleprinter": "/assets/models/teleprinter.glb",
+    "petition_box": "/assets/models/petition_box.glb",
+    "brass_token_bowl": "/assets/models/brass_token_bowl.glb",
+    "ration_ladle": "/assets/models/ration_ladle.glb",
+    "pressure_dial": "/assets/models/pressure_dial.glb",
+    "air_register": "/assets/models/air_register.glb",
+    "incognito_boxer": "/assets/models/incognito_boxer.glb",
+    "incognito_petitioner": "/assets/models/incognito_petitioner.glb"
+  }
+}

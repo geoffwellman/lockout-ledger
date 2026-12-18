@@ -1,0 +1,12 @@
+{
+  "generatedAt": "2026-12-11T04:36:50.797Z",
+  "pipeline": "nanobanana3-to-tripoai-workhouse-403",
+  "tripoStatus": "ready",
+  "models": {
+    "ration_overseer": "/assets/models/ration_overseer.glb",
+    "brass_token_bowl": "/assets/models/brass_token_bowl.glb",
+    "orphan_developer": "/assets/models/orphan_developer.glb",
+    "gaslamp_lantern": "/assets/models/gaslamp_lantern.glb",
+    "rusty_403_ticket": "/assets/models/rusty_403_ticket.glb"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "text_to_model",
+  "model_version": "v2.5-20250123",
+  "texture": true,
+  "pbr": true,
+  "texture_quality": "detailed",
+  "prompt": "Single beautiful late Victorian mechanical typewriter, front facing, wide low symmetrical body. Glossy deep peacock teal enamel cast iron frame with ornate engraved gold filigree, fine weathered edges, brass trim, four stepped rows of individual round ivory keycaps with brass rims on thin brass stems and a long spacebar. Exposed semicircular fan of steel typebars. At the back on top is a wide horizontal black rubber platen roller, round brass turning knobs at both ends. Empty platen, absolutely no paper inserted. Authentic vintage engineering, ornate fine industrial details, realistic antique materials. One isolated typewriter, no table, no scenery, no text."
+}

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity 403 lockout reports</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Antigravity 403 lockout reports" />
+  <meta property="og:description" content="Explore first-person Antigravity lockout reports from the Google AI Developers Forum and X." />
+  <meta property="og:image" content="/data-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="More than 2,100 first-person reports of losing access to Google Antigravity. A chart of reports per week from February to December 2026 rises sharply from November." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Antigravity 403 lockout reports" />
+  <meta name="twitter:description" content="Explore first-person Antigravity lockout reports from the Google AI Developers Forum and X." />
+  <meta name="twitter:image" content="/data-card.png" />
+  <meta name="description" content="An independent collection of first-person reports about losing access to Google Antigravity." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/src/reportPage.css" />
+</head>
+<body>
+  <main class="page">
+
+    <header>
+      <h1>Antigravity <span class="code">403</span> lockout reports</h1>
+      <p class="lede">
+        These are first-person accounts of losing access to Google Antigravity.
+        We collect posts from the Google AI Developers Forum and X. Players can also submit reports in the game.
+      </p>
+      <p class="note"><strong>We count reports.</strong> Each handle counts once per platform, so one person can appear twice.
+        Posts that only comment on the lockouts are left out.
+        The total can’t tell us how many accounts Google suspended. <a href="#h-method">How we count</a></p>
+      <div class="actions">
+        <a href="/" class="btn btn-primary">Play the game</a>
+        <a href="https://x.com/intent/follow?screen_name=geoffwellman" target="_blank" rel="noopener noreferrer" class="btn" style="background:#182536;color:white">Follow @geoffwellman on X</a>
+        <a id="btn-data-share-x" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer" class="btn">Share on X</a>
+        <button type="button" id="btn-export-json" class="btn">Download JSON</button>
+        <a href="/analytics" class="btn">Game analytics</a>
+      </div>
+      <p class="meta">
+        <span id="updated-line">Loading the latest reports…</span>
+        Built by <a href="https://x.com/geoffwellman" target="_blank" rel="noopener noreferrer">@geoffwellman</a> after being locked out. Not affiliated with Google.
+      </p>
+
+      <dl class="figures" aria-label="Headline figures">
+        <div class="figure">
+          <dt>Lockout reports</dt>
+          <dd><span id="fig-total" class="value num skeleton">000</span><span id="fig-total-detail" class="detail">&nbsp;</span></dd>
+        </div>
+        <div class="figure">
+          <dt>Posted in the last 7 days</dt>
+          <dd><span id="fig-week" class="value num skeleton">000</span><span id="fig-week-detail" class="detail">&nbsp;</span></dd>
+        </div>
+        <div class="figure">
+          <dt>Reports from people on a paid plan</dt>
+          <dd><span id="fig-paid" class="value num skeleton">000</span><span id="fig-paid-detail" class="detail">&nbsp;</span></dd>
+        </div>
+        <div class="figure">
+          <dt>Views of the forum threads</dt>
+          <dd><span id="fig-views" class="value num skeleton">00,000</span><span id="fig-views-detail" class="detail">&nbsp;</span></dd>
+        </div>
+      </dl>
+    </header>
+
+    <section aria-labelledby="h-timeline">
+      <h2 id="h-timeline">Reports over time</h2>
+      <p class="sub">Based on the dates of forum and X posts. The chart excludes in-game submissions and undated reports. Numbered markers show dated events, listed under the chart.</p>
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="Period shown">
+          <button type="button" data-range-preset="0" aria-pressed="false">All time</button>
+          <button type="button" data-range-preset="90" aria-pressed="true">Last 90 days</button>
+          <button type="button" data-range-preset="30" aria-pressed="false">Last 30 days</button>
+        </div>
+        <p id="timeline-range" class="range-line"></p>
+        <p id="timeline-status" role="status" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden"></p>
+      </div>
+      <div class="panel" style="margin-top: 12px">
+        <div class="panel-head">
+          <div class="legend" aria-hidden="true">
+            <span><i class="swatch" style="background: var(--series-forum)"></i>AI Developers Forum</span>
+            <span><i class="swatch" style="background: var(--series-x)"></i>X</span>
+          </div>
+          <div class="seg" role="group" aria-label="Sources shown in the chart">
+            <button type="button" data-timeline-mode="all" aria-pressed="true">Both</button>
+            <button type="button" data-timeline-mode="forum" aria-pressed="false">Forum</button>
+            <button type="button" data-timeline-mode="x" aria-pressed="false">X</button>
+          </div>
+        </div>
+        <div id="chart-timeline" class="chart" role="group" aria-label="Count of lockout reports by source. Arrow keys move between columns. Plus and minus zoom in and out. Zero shows all time."></div>
+        <div id="chart-overview" class="overview" role="group" aria-label="All time. The two handles set the start and end of the period."></div>
+        <ol id="timeline-events" class="events-key" hidden></ol>
+        <p id="timeline-events-note" class="note" hidden>
+          Outlined numbers are Gemini model releases, dated by when each reached the Gemini API in Google’s changelog. Filled numbers are the days the
+          biggest forum threads opened. A marker beside a rise shows timing only, not a cause.
+        </p>
+        <details class="table-view" id="table-timeline"><summary>Show as a table</summary></details>
+      </div>
+      <p class="note">
+        Drag across the columns to zoom in, or drag the strip under the chart to move the period. Double-click the chart, or choose All time, to see everything.
+        The period you pick also applies to the day-of-the-week chart, the “What the reports say” lists and the list of reports.
+        Those also count in-game reports, which this chart leaves out.
+      </p>
+      <p class="note">
+        Searches can miss posts. Changes in which threads we track can affect the totals.
+      </p>
+
+      <div class="two-up" style="margin-top: 18px">
+        <div class="panel">
+          <h3>Running total</h3>
+          <p>Forum and X reports so far, by the date of the post</p>
+          <div id="chart-running" class="chart"></div>
+          <details class="table-view" id="table-running"><summary>Show as a table</summary></details>
+        </div>
+        <div class="panel">
+          <h3>Day of the week</h3>
+          <p>The day each post was written, in UTC</p>
+          <p class="period-note" data-period-note hidden><span></span></p>
+          <div id="chart-weekday" class="chart"></div>
+          <details class="table-view" id="table-weekday"><summary>Show as a table</summary></details>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-mentions">
+      <h2 id="h-mentions">What the reports say</h2>
+      <p class="sub">An AI model reads each post in full and answers the same questions about it. It can be wrong, and it only knows what the post says.
+        Select any row to see those reports. <a href="#h-method">How this works</a></p>
+      <p class="period-note" data-period-note hidden><span></span><button type="button" class="chip" data-clear-period>Show all time</button></p>
+      <p id="labels-read" class="note" style="margin-top: 8px"></p>
+
+      <div class="two-up" style="margin-top: 14px">
+        <div class="panel">
+          <h3>Plan</h3>
+          <p>The Google AI plan the author says they had</p>
+          <ul id="list-plan" class="barlist"></ul>
+        </div>
+        <div class="panel">
+          <h3>Third-party tools</h3>
+          <p>Tools such as OpenCode, Cline or a proxy, used with their Antigravity login</p>
+          <ul id="list-tooling" class="barlist"></ul>
+        </div>
+      </div>
+
+      <div class="two-up" style="margin-top: 18px">
+        <div class="panel">
+          <h3>Appeals and replies</h3>
+          <p>What each author says had happened by the time they wrote</p>
+          <ul id="list-appeals" class="barlist"></ul>
+        </div>
+        <div class="panel">
+          <h3>The reason Google gave</h3>
+          <p>As the author reports it</p>
+          <ul id="list-reason" class="barlist"></ul>
+        </div>
+      </div>
+
+      <div class="two-up" style="margin-top: 18px">
+        <div class="panel">
+          <h3>How long they had been locked out</h3>
+          <p>When they wrote the post</p>
+          <ul id="list-duration" class="barlist"></ul>
+        </div>
+        <div class="panel">
+          <h3>What else they say</h3>
+          <p>A report can appear in more than one row</p>
+          <ul id="list-also" class="barlist"></ul>
+        </div>
+      </div>
+      <p class="note">Percentages are of the reports read in the period. Most people write while they are still locked out, so few posts can say how it ended.</p>
+
+      <h3 class="sub-head" id="h-restored">Who says they got access back</h3>
+      <div class="table-scroll">
+        <table class="rates">
+          <caption>Reports that say access was restored, by group. All time.</caption>
+          <thead>
+            <tr>
+              <th scope="col"><span>Group</span></th>
+              <th scope="col" class="right"><span>Reports read</span></th>
+              <th scope="col" class="right"><span>Restored</span></th>
+              <th scope="col" class="right"><span>Share</span></th>
+            </tr>
+          </thead>
+          <tbody id="restored-rows"></tbody>
+        </table>
+      </div>
+      <p class="note">The numbers are small, and someone whose access comes back may never post again. Treat the differences between groups as a prompt for questions, not as a finding.</p>
+
+      <h3 class="sub-head">How the answers change by month</h3>
+      <div class="two-up">
+        <div class="panel">
+          <h3>Say they used a third-party tool</h3>
+          <p>Share of each month’s reports</p>
+          <div id="chart-share-tool" class="chart"></div>
+          <details class="table-view" id="table-tool"><summary>Show as a table</summary></details>
+        </div>
+        <div class="panel">
+          <h3>Say they are on a paid plan</h3>
+          <p>Share of each month’s reports</p>
+          <div id="chart-share-paid" class="chart"></div>
+          <details class="table-view" id="table-paid"><summary>Show as a table</summary></details>
+        </div>
+      </div>
+      <div class="two-up" style="margin-top: 18px">
+        <div class="panel">
+          <h3>Appealed and had no reply</h3>
+          <p>Share of each month’s reports</p>
+          <div id="chart-share-noreply" class="chart"></div>
+          <details class="table-view" id="table-noreply"><summary>Show as a table</summary></details>
+        </div>
+        <div class="panel">
+          <h3>Say access was restored</h3>
+          <p>Share of each month’s reports</p>
+          <div id="chart-share-restored" class="chart"></div>
+          <details class="table-view" id="table-restored"><summary>Show as a table</summary></details>
+        </div>
+      </div>
+      <p class="note">
+        A hollow dot marks a month with fewer than 30 reports, where the share swings more. These four charts always show all time.
+      </p>
+    </section>
+
+    <section aria-labelledby="h-reach">
+      <h2 id="h-reach">Reach</h2>
+      <p class="sub">How far the reports have travelled. Follower counts are added up across accounts, so people who follow several of them are counted more than once.</p>
+      <dl class="figures two" aria-label="Reach figures">
+        <div class="figure">
+          <dt>Followers of the people posting on X</dt>
+          <dd><span id="fig-followers" class="value num skeleton">000,000</span><span id="fig-followers-detail" class="detail">&nbsp;</span></dd>
+        </div>
+        <div class="figure">
+          <dt>Likes on the reports</dt>
+          <dd><span id="fig-likes" class="value num skeleton">00,000</span><span id="fig-likes-detail" class="detail">&nbsp;</span></dd>
+        </div>
+      </dl>
+      <div class="table-scroll" style="margin-top: 18px">
+        <table>
+          <caption>The five most-liked reports</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="right" style="width: 72px; padding-right: 20px"><span>Likes</span></th>
+              <th scope="col"><span>Source</span></th>
+              <th scope="col"><span>What they wrote</span></th>
+              <th scope="col"><span>Post</span></th>
+            </tr>
+          </thead>
+          <tbody id="liked-list"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-threads">
+      <h2 id="h-threads">Forum threads being followed</h2>
+      <div class="table-scroll">
+        <table>
+          <caption>Google AI Developers Forum threads tracked for lockout reports</caption>
+          <thead>
+            <tr>
+              <th scope="col"><span>Thread</span></th>
+              <th scope="col"><span>Started</span></th>
+              <th scope="col" class="right"><span>Posts</span></th>
+              <th scope="col" class="right"><span>Views</span></th>
+            </tr>
+          </thead>
+          <tbody id="threads-list"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h3>Views of these threads over time</h3>
+        <p>All followed threads added together</p>
+        <p id="thread-growth-wait" class="note" style="margin-top: 0"></p>
+        <div id="chart-thread-views" class="chart" hidden></div>
+        <details class="table-view" id="table-threadviews" hidden><summary>Show as a table</summary></details>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-directory">
+      <h2 id="h-directory">Every report</h2>
+      <p class="sub">Open the original post where available. The game uses excerpts on placards. Characters’ spoken lines are fictional.</p>
+
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="Filter by source">
+          <button type="button" data-platform-tab="all" aria-pressed="true">All <span class="count num" id="tab-count-all"></span></button>
+          <button type="button" data-platform-tab="forum" aria-pressed="false">Forum <span class="count num" id="tab-count-forum"></span></button>
+          <button type="button" data-platform-tab="x" aria-pressed="false">X <span class="count num" id="tab-count-x"></span></button>
+          <button type="button" data-platform-tab="player" aria-pressed="false">In-game <span class="count num" id="tab-count-player"></span></button>
+        </div>
+        <input id="search-cases" class="search" type="search" placeholder="Search by name or words in the post" aria-label="Search reports" />
+        <button type="button" id="btn-clear-period" class="chip" data-clear-period hidden>
+          <span id="active-period-label"></span><span aria-hidden="true">✕</span><span style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden">Show all time</span>
+        </button>
+        <button type="button" id="btn-clear-filter" class="chip" hidden>
+          <span id="active-filter-label"></span><span aria-hidden="true">✕</span><span class="sr-only" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden">Clear filter</span>
+        </button>
+      </div>
+      <p class="result-line" role="status"><span id="shown-count" class="num">0</span> <span id="shown-label">reports</span></p>
+      <div id="table-sort-status" role="status" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden"></div>
+
+      <div class="table-scroll" style="margin-top: 4px">
+        <table id="cases-table">
+          <caption>Publicly reported Antigravity 403 lockouts</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text">
+                <button type="button" commandfor="cases-table" command="--sort"><span>Handle</span><span class="sort-icon" aria-hidden="true"></span></button>
+              </th>
+              <th scope="col" data-type="text">
+                <button type="button" commandfor="cases-table" command="--sort"><span>Source</span><span class="sort-icon" aria-hidden="true"></span></button>
+              </th>
+              <th scope="col" data-type="text" aria-sort="descending">
+                <button type="button" commandfor="cases-table" command="--sort"><span>Date</span><span class="sort-icon" aria-hidden="true"></span></button>
+              </th>
+              <th scope="col"><span>What they wrote</span></th>
+              <th scope="col"><span>Post</span></th>
+            </tr>
+          </thead>
+          <tbody id="cases-tbody"></tbody>
+        </table>
+      </div>
+      <p id="cases-empty" class="empty" hidden>No reports match. Clear the search or filter to see them all.</p>
+      <button type="button" id="btn-show-more" class="btn more" hidden>Show more</button>
+    </section>
+
+    <section aria-labelledby="h-method" class="method">
+      <div>
+        <h2 id="h-method">How this is collected</h2>
+        <p>
+          We check forum threads and X keyword searches every 6 hours. Players can also submit a report directly.
+          Automatic filters look for first-person lockout reports, exclude commentary and support replies, and redact email addresses.
+          The filters can make mistakes.
+        </p>
+        <p>
+          An AI model (Google’s Gemini Decision 2, through OpenRouter) then reads each post and answers a fixed list of questions,
+          such as which plan the author names and whether they say they appealed. It is sent the text of the public post with email
+          addresses, @handles and links taken out, and nothing about who wrote it. Where it is not sure, the answer counts as not stated. A post it is confident is
+          not the author’s own lockout is left out of the count.
+        </p>
+        <p>
+          We tested it on 100 reports against a second, independent AI reading. The two agreed on at least 9 reports in 10 for every
+          question except how long the lockout had lasted, where they agreed on 8 in 10.
+        </p>
+        <p>
+          For corrections or removal, use
+          <a id="remove-me" href="https://x.com/geoffwellman" target="_blank" rel="noopener noreferrer">Remove me — contact @geoffwellman</a> with the post link or case number.
+        </p>
+        <p id="coverage-summary"></p>
+      </div>
+      <form id="form-import-x">
+        <h2>Add a report</h2>
+        <p style="margin-bottom: 14px">Posted about your own lockout on X and not listed? Add the post.</p>
+        <label for="input-x-url">Link to the X post</label>
+        <p class="hint">For example https://x.com/yourname/status/123…</p>
+        <div class="inline-form">
+          <input id="input-x-url" class="search" type="url" required placeholder="https://x.com/…" />
+          <button type="submit" class="btn" id="btn-import-x">Add post</button>
+        </div>
+        <p id="import-status" class="form-status" role="status"></p>
+      </form>
+    </section>
+
+  </main>
+
+  <script type="module" src="/src/dataPage.js"></script>
+</body>
+</html>

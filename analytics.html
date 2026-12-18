@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity 403 game analytics</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Antigravity 403 game analytics" />
+  <meta property="og:description" content="How people play Antigravity 403: games started, how far players get, and who beats the Terms of Service." />
+  <meta property="og:image" content="/overseer.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The brass Overseer slams a 403 stamp on an appeal." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Antigravity 403 game analytics" />
+  <meta name="twitter:description" content="How people play Antigravity 403: games started, how far players get, and who beats the Terms of Service." />
+  <meta name="twitter:image" content="/overseer.jpg" />
+  <meta name="description" content="Anonymous play counts for Antigravity 403, the game about being locked out of Google Antigravity." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/src/reportPage.css" />
+</head>
+<body>
+  <main class="page">
+
+    <header>
+      <h1>Antigravity <span class="code">403</span> game analytics</h1>
+      <p class="lede">
+        How people play the game: how many start, how far they get, and how many talk their way back in.
+      </p>
+      <p class="note"><strong>We count games, not people.</strong> The game sends the names of events and whether it is on a phone or a desktop.
+        It sets no cookie and stores no ID, so a reload counts as a new visit. <a href="#h-method">How we count</a></p>
+      <div class="actions">
+        <a href="/" class="btn btn-primary">Play the game</a>
+        <a href="/data" class="btn">Lockout reports</a>
+        <a href="https://x.com/intent/follow?screen_name=geoffwellman" target="_blank" rel="noopener noreferrer" class="btn" style="background:#182536;color:white">Follow @geoffwellman on X</a>
+      </div>
+      <p class="meta">
+        <span id="updated-line">Loading the latest counts…</span>
+        Built by <a href="https://x.com/geoffwellman" target="_blank" rel="noopener noreferrer">@geoffwellman</a> after being locked out. Not affiliated with Google.
+      </p>
+
+      <dl class="figures" aria-label="Headline figures">
+        <div class="figure">
+          <dt>Visits to the game</dt>
+          <dd><span id="fig-visits" class="value num skeleton">000</span><span id="fig-visits-detail" class="detail">&nbsp;</span></dd>
+        </div>
+        <div class="figure">
+          <dt>Games started</dt>
+          <dd><span id="fig-starts" class="value num skeleton">000</span><span id="fig-starts-detail" class="detail">&nbsp;</span></dd>
+        </div>
+        <div class="figure">
+          <dt>Pleas denied</dt>
+          <dd><span id="fig-pleas" class="value num skeleton">000</span><span id="fig-pleas-detail" class="detail">&nbsp;</span></dd>
+        </div>
+        <div class="figure">
+          <dt>Games that restored access</dt>
+          <dd><span id="fig-restored" class="value num skeleton">000</span><span id="fig-restored-detail" class="detail">&nbsp;</span></dd>
+        </div>
+      </dl>
+    </header>
+
+    <section aria-labelledby="h-games">
+      <h2 id="h-games">Games started per day</h2>
+      <p class="sub">A game starts when a visitor walks into the hall. Days are counted in UTC.</p>
+      <div class="panel">
+        <div id="chart-games" class="chart"></div>
+        <details class="table-view" id="table-games"><summary>Show as a table</summary></details>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-progress">
+      <h2 id="h-progress">How far players get</h2>
+      <p class="sub">Each bar is the share of started games that reached that point.</p>
+      <div class="two-up" style="margin-top: 18px">
+        <div class="panel">
+          <h3>The appeal</h3>
+          <p>The main path through the hall, in order</p>
+          <ul id="list-progress" class="barlist"></ul>
+        </div>
+        <div class="panel">
+          <h3>Time played</h3>
+          <p>Time with the game on screen</p>
+          <ul id="list-time" class="barlist"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-extras">
+      <h2 id="h-extras">Clout and the side quest</h2>
+      <p class="sub">Share of started games, as above.</p>
+      <div class="two-up" style="margin-top: 18px">
+        <div class="panel">
+          <h3>Clout rank reached</h3>
+          <p>A player’s real followers plus clout earned in the game. 10,000 unlocks the VIP pass</p>
+          <ul id="list-clout" class="barlist"></ul>
+        </div>
+        <div class="panel">
+          <h3>Incognito side quest</h3>
+          <p>The basement, the billing desk and the fight with the Terms of Service</p>
+          <ul id="list-quest" class="barlist"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-reach">
+      <h2 id="h-reach">Devices and what players do next</h2>
+      <div class="two-up" style="margin-top: 18px">
+        <div class="panel">
+          <h3>Phone or desktop</h3>
+          <p>Started games by the kind of device</p>
+          <ul id="list-device" class="barlist"></ul>
+        </div>
+        <div class="panel">
+          <h3>Other actions</h3>
+          <p>Totals. One game can add to these more than once</p>
+          <ul id="list-actions" class="barlist"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-method" class="method">
+      <div>
+        <h2 id="h-method">How this is counted</h2>
+        <p>
+          When something happens in the game, such as a plea being denied, the page sends the name of that event.
+          The server adds one to that event’s tally for the day, split by phone and desktop. Our database keeps no record of who sent it:
+          no cookie, no ID, no IP address, no handle and nothing a player typed. Cloudflare hosts the site and handles each request,
+          as it does for any web page.
+        </p>
+        <p>
+          Each milestone is sent once per game, so a tally reads as “games that got this far”. A reload starts a new game.
+          Browsers that send Do Not Track or Global Privacy Control are not counted, and neither are automated browsers,
+          so the real numbers are a little higher. On a very busy day the server stores a sample of the events and scales it up,
+          so that day’s figures are estimates.
+        </p>
+      </div>
+      <div>
+        <h2>What the labels mean</h2>
+        <p>
+          <strong>Access restored</strong> means the player got Hydrogen, Carbon and Neon back, with a VIP pass or by reaching a human.
+          <strong>Went Incognito</strong> means the player opened the side quest.
+          <strong>Time played</strong> only runs while the game is on screen.
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="/src/analyticsPage.js"></script>
+</body>
+</html>

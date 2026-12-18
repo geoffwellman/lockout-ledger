@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ANTIGRAVITY 403: Please, Sir — “Can I Have My Access Back?”</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Antigravity 403 — Please, Sir" />
+  <meta property="og:description" content="Billing active. Access denied. Can you talk the Overseer into giving it back?" />
+  <meta property="og:image" content="/overseer.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The brass Overseer slams a 403 stamp on an appeal." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Antigravity 403 — Please, Sir" />
+  <meta name="twitter:description" content="Billing active. Access denied. Can you talk the Overseer into giving it back?" />
+  <meta name="twitter:image" content="/overseer.jpg" />
+
+  <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/hud.css" />
+</head>
+<body class="opening">
+  <!-- WebGL 3D Canvas -->
+  <canvas id="workhouse-canvas" aria-label="Workhouse 403 3D Ration Hall"></canvas>
+
+  <!-- Subtle Soot Vignette & Crimson Shock Flash Overlay -->
+  <div id="vignette-layer" aria-hidden="true"></div>
+  <div id="crimson-flash" aria-hidden="true"></div>
+
+  <section id="gate-overlay" class="gate-screen" aria-labelledby="gate-title">
+    <div class="playbill">
+      <h1 id="gate-title"><img src="/overseer.jpg" alt="Antigravity 403 — Please, Sir" width="1200" height="630" /></h1>
+      <p>Billing active. Access denied. <em>Beg for it back.</em></p>
+      <button type="button" id="btn-enter-workhouse" class="brass-cta" disabled>Play</button>
+      <label class="quality-control">Graphics
+        <select id="hall-quality" aria-label="Graphics quality">
+          <option value="auto">Auto</option>
+          <option value="high">Cinematic</option>
+          <option value="low">Performance</option>
+        </select>
+      </label>
+      <div id="loading-block" role="status">
+        <div class="loading-track"><div id="loading-bar" class="loading-fill"></div></div>
+        <span id="loading-status">Opening the hall…</span> <span id="loading-pct">0%</span>
+      </div>
+      <div class="creator-links">
+        <a href="/data" target="_blank" rel="noopener" class="iron-btn reports-link"><span id="gate-data-count">…</span> lockout reports ↗</a>
+        <button type="button" class="iron-btn creator-follow perks-button" command="show-modal" commandfor="perks-dialog">Clout Perks <span class="pass-amount">+2,500</span></button>
+      </div>
+    </div>
+  </section>
+
+  <dialog id="perks-dialog" class="iron-dialog" closedby="any" aria-labelledby="perks-heading">
+    <div class="iron-plate dossier-sheet">
+      <div class="dossier-header">
+        <div><div class="gate-eyebrow">MINISTRY OF SPECIAL TREATMENT</div>
+          <h2 class="dossier-heading" id="perks-heading">Clout Perks</h2>
+        </div>
+        <form method="dialog"><button class="iron-btn close-x" aria-label="Close perks">✕</button></form>
+      </div>
+      <p>All appeals are equal. Some come with shortcuts.</p>
+      <section>
+        <h3>Follower pass · +2,500 in-game clout</h3>
+        <p>Follow @geoffwellman for new rooms. Get 25% of the way to VIP in the game. Your X follower count stays the same.</p>
+        <a href="https://x.com/intent/follow?screen_name=geoffwellman" class="iron-btn creator-follow" target="_blank" rel="noopener noreferrer">Follow on X</a>
+        <button disabled type="button" id="claim-follow" class="iron-btn">I follow · Claim +2,500</button>
+        <p id="follow-message" role="status"></p>
+      </section>
+      <section>
+        <h3>Priority DM · In-game reply</h3>
+        <p>Skip one timing check at the DM tube. The fictional engineer is guaranteed to reply. You still need all three files for a verdict, and the suspension can stand.</p>
+        <p>Find the perk code in the first reply to the launch post on X. Like the post if it made you laugh.</p>
+        <a href="https://x.com/geoffwellman" class="iron-btn creator-post" target="_blank" rel="noopener noreferrer">View @geoffwellman on X ↗</a>
+      </section>
+      <section>
+        <label for="perk-code-input">Perk code</label>
+        <form id="perk-code">
+          <input id="perk-code-input" name="code" placeholder="Enter a perk code" maxlength="32" autocapitalize="characters" spellcheck="false" required>
+          <button disabled id="redeem-code" class="iron-btn">Redeem</button>
+        </form>
+        <p id="perk-message" role="status"></p>
+        <small>Look for more codes in new room reveals.</small>
+      </section>
+      <small>Once per game. Follows are on the honour system. Likes and follows are optional.</small>
+    </div>
+  </dialog>
+
+  <dialog id="lookup-dialog" closedby="any" aria-label="Find your record" class="iron-dialog">
+    <div class="iron-plate dossier-sheet">
+      <form id="intake-form" class="intake-box">
+        <div class="intake-header">
+          <div class="avatar-preview-wrap">
+            <img id="intake-avatar-img" src="/favicon.svg" alt="" class="intake-avatar" />
+            <div>
+              <div class="intake-title">Check your handle</div>
+              <div class="intake-hint">Enter your X or Forum handle to find a report or check for a 10K VIP pass.</div>
+            </div>
+          </div>
+          <div id="clout-pass-badge" class="clout-badge" role="status" aria-live="polite">
+            ENTER HANDLE TO MATCH LEDGER
+          </div>
+        </div>
+
+        <div class="intake-grid compact">
+          <div class="field-cell full-span">
+            <label for="in-handle">X or forum handle</label>
+            <input id="in-handle" name="alias" required pattern="@?[a-zA-Z0-9_.\-]+" type="text" maxlength="36" placeholder="@yourhandle or forum username" autocomplete="username" />
+          </div>
+
+          <div id="ledger-match-box" class="ledger-match-box full-span hidden" role="status" aria-live="polite">
+            <div class="ledger-match-meta" id="ledger-match-meta">MATCHED SCRAPED RECORD</div>
+            <p class="ledger-match-quote" id="ledger-match-quote"></p>
+          </div>
+
+          <div class="field-cell full-span">
+            <label for="in-quote">Optional public report • Leave blank for lookup only</label>
+            <input id="in-quote" name="quote" type="text" maxlength="240"
+              placeholder="e.g. Suspended mid-session with 403 PERMISSION_DENIED—zero reply..." />
+          </div>
+        </div>
+
+
+        <p class="intake-hint">Only add a report about your own lockout. Adding a report publishes your handle and text in the ledger. Leave out personal details.</p>
+        <div class="gate-actions">
+          <button type="submit" id="btn-submit-enter" class="brass-cta" disabled><span>Use handle</span></button>
+          <button type="button" class="iron-btn" id="close-lookup">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ==================== TOP-LEFT DICKENSIAN TELEMETRY HUD ==================== -->
+  <aside id="hud-top-left" class="iron-plate hud-ledger" aria-label="Citizen ration status">
+    <div class="rivet tl" aria-hidden="true"></div>
+    <div class="rivet tr" aria-hidden="true"></div>
+
+    <div class="status-badge-row">
+      <span id="hud-status-dot" class="crimson-dot" aria-hidden="true"></span>
+      <span id="hud-status-pill" class="status-pill">ACCESS: REVOKED (403)</span>
+      <span id="hud-act-label" class="act-tag">ACT I</span>
+    </div>
+
+    <!-- 4-Act Progress Pips + Hydrogen / Neon / Carbon Lock Chips -->
+    <div class="hud-chips-row">
+      <div id="act-stepper" class="act-pips" role="group" aria-label="Story act progress">
+        <span class="act-pip active" data-act-pip="1">I</span>
+        <span class="act-pip" data-act-pip="2">II</span>
+        <span class="act-pip" data-act-pip="3">III</span>
+        <span class="act-pip" data-act-pip="4">IV</span>
+      </div>
+      <div class="model-chips" role="group" aria-label="Antigravity models: Hydrogen, Neon, Carbon">
+        <span class="model-chips-label">MODELS</span>
+        <span id="chip-h" class="model-chip cyan">H</span>
+        <span id="chip-ne" class="model-chip gold">Ne</span>
+        <span id="chip-c" class="model-chip violet">C</span>
+      </div>
+    </div>
+
+    <dl class="ledger-metrics">
+      <div class="metric-cell metric-models">
+        <dt>MODELS</dt>
+        <dd id="hud-tokens" class="val-amber">0/3 <small>LOCKED</small></dd>
+      </div>
+      <div class="metric-cell">
+        <dt>DENIALS</dt>
+        <dd id="hud-denials" class="val-crimson">0</dd>
+      </div>
+      <div class="metric-cell">
+        <dt>WAIT TIME</dt>
+        <dd id="hud-wait" class="val-mono">48.0 hrs</dd>
+      </div>
+    </dl>
+
+    <div class="objective-box">
+      <div id="hud-clout" class="clout-meter" role="meter" aria-label="In-game clout" aria-valuemin="0" aria-valuemax="10000" aria-valuenow="0">
+        <div class="clout-meter-row">
+          <span class="clout-meter-label">Clout</span>
+          <span class="clout-meter-val"><b id="hud-clout-count">0</b><small id="hud-clout-goal"> / 10,000</small></span>
+        </div>
+        <div class="clout-meter-track">
+          <div id="hud-clout-fill" class="clout-meter-fill"></div>
+        </div>
+        <div class="clout-standing">
+          <span id="hud-clout-rank" class="clout-rank">Nobody</span>
+          <span id="hud-clout-next" class="clout-next"></span>
+        </div>
+        <span id="hud-clout-gain" class="clout-gain" aria-hidden="true"></span>
+      </div>
+      <div class="objective-label">CURRENT OBJECTIVE</div>
+      <button id="btn-incognito" type="button" hidden><span>Incognito</span> <small>Side quest</small></button>
+      <div id="hud-objective" class="objective-text">
+        Walk up to the counter and beg.
+      </div>
+    </div>
+
+    <!-- Evidence Shard Checklist (Revealed in Act 2) -->
+    <div id="shard-checklist" class="shard-list hidden" aria-label="Evidence shards">
+      <div class="objective-label">EVIDENCE (<span id="shard-count">0</span>/3)</div>
+      <div id="shard-item-receipt" class="shard-row">
+        <span class="shard-box" aria-hidden="true">◇</span>
+        <span>Receipt</span>
+      </div>
+      <div id="shard-item-logs" class="shard-row">
+        <span class="shard-box" aria-hidden="true">◇</span>
+        <span>Clean logs</span>
+      </div>
+      <div id="shard-item-forum" class="shard-row">
+        <span class="shard-box" aria-hidden="true">◇</span>
+        <span>Thread</span>
+      </div>
+    </div>
+    <button type="button" id="exhibit" hidden></button>
+  </aside>
+
+  <!-- ==================== TOP-RIGHT ACTIONS BAR ==================== -->
+  <nav id="hud-top-right" class="hud-toolbar" aria-label="Workhouse tools">
+    <button type="button" id="btn-open-dossier" command="show-modal" commandfor="dossier-dialog" class="iron-btn">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 5h7l2 2h9v12H3z M6 11h12M6 15h8"/></svg> Dossier
+    </button>
+    <a href="/data" class="iron-btn reports-link" target="_blank" rel="noopener" title="Read the lockout reports behind the queue">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 20h18M6 16v-5m6 5V4m6 12V8"/></svg> <span><span class="reports-context">Lockout </span>Reports</span> <span class="btn-count"><span id="hud-corpus-count">…</span></span>
+    </a>
+    <button type="button" class="iron-btn creator-follow perks-button" command="show-modal" commandfor="perks-dialog">Clout Perks</button>
+    <button type="button" id="btn-lookup" command="show-modal" commandfor="lookup-dialog" class="iron-btn">
+      My handle
+    </button>
+    <a id="btn-hud-share-x" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer" class="iron-btn x-share-btn">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M14 4h6v6m0-6L9 15m9-1v6H4V6h6"/></svg> Share
+    </a>
+    <button type="button" id="btn-toggle-audio" class="iron-btn" aria-pressed="false">
+      Sound on
+    </button>
+    <span class="fps-readout esc-hint" aria-hidden="true">ESC · FREE MOUSE</span>
+    <span id="hud-fps" class="fps-readout" aria-hidden="true">60 FPS</span>
+  </nav>
+
+  <!-- ==================== CENTER BUREAUCRATIC 403 STAMP BANNER ==================== -->
+  <article id="telegram" hidden role="status" aria-live="polite">
+    <header>Developer Relations <span>Form DM–403</span></header>
+    <p id="telegram-text"></p>
+    <footer id="telegram-source">Human response received</footer>
+  </article>
+  <div id="stamp-banner" class="stamp-overlay" role="alert" aria-live="assertive">
+    <div class="stamp-frame">
+      <div id="stamp-code" class="stamp-code">403 PERMISSION_DENIED</div>
+      <div id="stamp-headline" class="stamp-headline">“MY ACCESS BACK?!”</div>
+      <div id="stamp-sub" class="stamp-sub">
+        Violation of Terms of Service. (Which term? Classified.)
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== INTERACTIVE QUEUE WHISPER CARD (NEARBY SUPPLICANT) ==================== -->
+  <div id="whisper-card" class="whisper-panel hidden" aria-live="polite">
+    <div class="whisper-header">
+      <img id="whisper-avatar" src="" alt="" class="whisper-avatar" />
+      <div class="whisper-id-col">
+        <div id="whisper-handle" class="whisper-handle">@dev</div>
+        <div id="whisper-meta" class="whisper-meta">Lockout report</div>
+      </div>
+    </div>
+    <p id="whisper-quote" class="whisper-quote"></p>
+    <div class="whisper-footer">
+      <button type="button" id="btn-inspect-case" class="whisper-inspect-btn">
+        <kbd>F</kbd> Inspect case ↗
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== CLEAN CENTER RETICLE + CONTEXT [E] / [F] PROMPTS ==================== -->
+  <div id="mouse-hint" role="status" hidden>
+    <svg aria-hidden="true" width="18" height="24" viewBox="0 0 18 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="1" y="1" width="16" height="22" rx="8"/>
+      <path d="M1 10h16M9 1v9"/>
+      <path d="M3 8a6 6 0 0 1 4.5-5.8V8Z" fill="currentColor" stroke="none"/>
+    </svg>
+    <span>Click to take back control</span>
+  </div>
+  <div id="reticle-wrap" aria-hidden="true">
+    <div class="reticle-dot"></div>
+    <div id="stance-pill" class="stance-pill hidden">DUCKING [C]</div>
+  </div>
+
+  <!-- ==================== LIVE CINEMATIC VOICE SUBTITLE BAR ==================== -->
+  <div id="record-lyrics" hidden></div>
+  <div id="voice-subtitle" class="subtitle-bar hidden" role="status" aria-live="polite">
+    <span id="subtitle-speaker" class="sub-speaker">OVERSEER</span>
+    <span id="subtitle-text" class="sub-text"></span>
+  </div>
+
+  <!-- ==================== BOTTOM PRIMARY PLEA BUTTON + MOBILE D-PAD ==================== -->
+  <div id="bottom-controls">
+    <!-- Mobile / Touch D-Pad -->
+    <div id="mobile-dpad" class="dpad-cluster" aria-label="Movement controls">
+      <button type="button" data-move="crouch" class="dpad-btn duck" aria-pressed="false" aria-label="Toggle crouch">Duck</button>
+      <button type="button" data-move="forward" class="dpad-btn up" aria-label="Move forward">▲</button>
+      <button type="button" data-move="left" class="dpad-btn left" aria-label="Strafe left">◀</button>
+      <button type="button" data-move="backward" class="dpad-btn down" aria-label="Move back">▼</button>
+      <button type="button" data-move="right" class="dpad-btn right" aria-label="Strafe right">▶</button>
+    </div>
+
+    <!-- Iconic Brass Plea Button -->
+    <div class="plea-center">
+      <button type="button" id="btn-plead" class="brass-plea-btn">
+        <span class="plea-key-hint">[SPACE / E]</span>
+        <span id="plea-btn-label" class="plea-main-text">“Please, Sir, can I have my access back?”</span>
+        <progress id="receipt-meter" aria-label="Time before receipt burns" hidden></progress>
+        <span id="pressure-track" hidden aria-hidden="true"><span></span></span>
+        <span id="plea-btn-sub" class="plea-sub-text">Approach the Token Dispensary to plead</span>
+      </button>
+    </div>
+  </div>
+
+  <section id="side-quest" aria-label="Incognito side quest" hidden>
+    <div class="quest-top">
+      <div><small id="quest-stat"></small><h2 id="quest-place"></h2></div>
+      <button type="button" class="iron-btn" id="quest-exit">Back to hall</button>
+    </div>
+    <div class="quest-foot">
+      <div id="quest-result" hidden>
+        <b id="quest-grade"></b>
+        <div id="quest-time"></div>
+        <div id="quest-record"></div>
+      </div>
+      <div id="quest-reward" class="creator-end" hidden>
+        Follow @geoffwellman for the next room and the source release.
+        <div class="creator-links"><a href="https://x.com/intent/follow?screen_name=geoffwellman" class="iron-btn creator-follow" target="_blank" rel="noopener noreferrer">Follow on X</a><a href="https://x.com/geoffwellman" class="iron-btn creator-post" target="_blank" rel="noopener noreferrer">View posts ↗</a><a id="quest-share" class="iron-btn reports-link" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Share victory</a></div>
+      </div>
+      <p id="quest-cue" role="status"></p>
+      <div id="quest-timer" aria-hidden="true" hidden><i></i></div>
+      <div class="quest-controls">
+        <button class="iron-btn" id="quest-left" aria-label="Move left" type="button">◀</button>
+        <button class="iron-btn" id="quest-rematch" type="button" hidden>Rematch</button>
+        <button class="iron-btn" id="quest-action" type="button"></button>
+        <button class="iron-btn" id="quest-right" aria-label="Move right" type="button">▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ESCAPE PAUSE OVERLAY (COMPLETE MOUSE DISCONNECT) ==================== -->
+  <div id="pause-banner" class="pause-modal hidden" role="region" aria-label="Simulation paused">
+    <div class="iron-plate pause-card">
+      <div class="gate-eyebrow">MOUSE UNLOCKED // SIMULATION PAUSED</div>
+      <h2 class="pause-title">QUEUE HALTED</h2>
+      <p class="pause-desc">
+        Read the lockout reports behind the queue or return to the hall. The characters and dialogue are fictional.
+      </p>
+      <div class="pause-actions">
+        <button type="button" id="btn-resume-play" class="brass-cta">
+          <span>RESUME SHUFFLING</span>
+        </button>
+        <button type="button" command="show-modal" commandfor="dossier-dialog" class="iron-btn">
+          📜 Inspect Excommunication Dossier
+        </button>
+        <a href="/data" class="iron-btn">
+          📊 Read lockout reports
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== EXCOMMUNICATION DOSSIER MODAL (<dialog>) ==================== -->
+  <dialog id="dossier-dialog" closedby="any" aria-labelledby="dossier-title" class="iron-dialog">
+    <div class="iron-plate dossier-sheet">
+      <div class="rivet tl" aria-hidden="true"></div>
+      <div class="rivet tr" aria-hidden="true"></div>
+      <div class="rivet bl" aria-hidden="true"></div>
+      <div class="rivet br" aria-hidden="true"></div>
+
+      <div class="dossier-header">
+        <div>
+          <div id="dossier-eyebrow" class="gate-eyebrow">MINISTRY OF TOKENS // FORM 403-B</div>
+          <h1 id="dossier-title" class="dossier-heading">EXCOMMUNICATION DOSSIER</h1>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="iron-btn close-x" aria-label="Close Dossier" autofocus>✕</button>
+        </form>
+      </div>
+
+      <p id="dossier-verdict" class="dossier-verdict">
+        You asked: <em>“Please, Sir, can I have my access back?”</em> Despite verified payment receipts, clean stock IDE/CLI logs, and corroborating reports across X and the Google AI Dev Forum, your access to <strong>Hydrogen</strong>, <strong>Carbon</strong>, and <strong>Neon</strong> remains <strong>permanently revoked</strong> without a single cited clause.
+      </p>
+
+      <div class="dossier-stats-grid">
+        <div class="dossier-stat">
+          <span id="dos-label-1" class="d-label">PLEAS REJECTED</span>
+          <span id="dos-pleas" class="d-val val-crimson">3</span>
+        </div>
+        <div class="dossier-stat">
+          <span id="dos-label-2" class="d-label">EXPLANATIONS GIVEN</span>
+          <span id="dos-explanations" class="d-val">0</span>
+        </div>
+        <div class="dossier-stat">
+          <span class="d-label">MODELS RESTORED</span>
+          <span id="dos-models" class="d-val val-amber">0 / 3</span>
+        </div>
+        <div class="dossier-stat">
+          <span id="dos-label-4" class="d-label">SIMULATED WAIT</span>
+          <span id="dos-wait" class="d-val val-mono">192 hrs</span>
+        </div>
+      </div>
+
+      <div id="end-follow" class="creator-end" hidden>
+        Follow @geoffwellman for new rooms and the source release.
+        <div class="creator-links"><a href="https://x.com/intent/follow?screen_name=geoffwellman" class="iron-btn creator-follow" target="_blank" rel="noopener noreferrer">Follow on X</a><a href="https://x.com/geoffwellman" class="iron-btn creator-post" target="_blank" rel="noopener noreferrer">View posts ↗</a></div>
+      </div>
+      <section id="human-record" hidden>
+        <strong>✦ Personally Denied · Exhibit IV</strong>
+        <p id="record-letter"></p>
+        <small id="record-union"></small>
+      </section>
+      <details id="secret-ledger" hidden>
+        <summary>Hall secrets · <span id="secret-count">0</span>/3 found</summary>
+        <p id="secret-gramophone">Look for a spinning record on the east side, near where you came in.</p>
+        <p id="secret-clause">The guards at the back of the queue never look down. Follow the violet wire to find a way into Incognito.</p>
+        <p id="secret-crate">Look for blue light leaking through the boards west of the queue.</p>
+      </details>
+
+      <!-- Copyable Summary Block (Modern Web Guidance copy-button pattern) -->
+      <div class="dossier-copy-block">
+        <div class="dossier-copy-header">
+          <span class="objective-label">OFFICIAL DISPATCH FOR X / SOCIAL</span>
+          <div class="dossier-share-actions">
+            <a id="btn-dossier-share-x" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer" class="brass-copy-btn x-intent-btn">
+              <span>𝕏 Post on X ↗</span>
+            </a>
+            <span class="copy-wrap">
+              <button type="button" class="brass-copy-btn" command="--copy" commandfor="dossier-share-text">
+                <span class="copy-icon" aria-hidden="true">📋</span>
+                <span>Copy Text</span>
+              </button>
+              <span class="copy-tip" role="status"></span>
+            </span>
+          </div>
+        </div>
+        <pre id="dossier-share-text" class="dossier-pre">📜 ANTIGRAVITY 403: PLEASE, SIR — EXCOMMUNICATION DOSSIER
+“Please, Sir, can I have my access back?” -> 403 PERMISSION_DENIED
+• Locked Models: Hydrogen • Carbon • Neon (0/3 Restored)
+• Pleas Rejected: 3 | Explanations Given: 0
+• Built by @geoffwellman while locked out of Antigravity</pre>
+      </div>
+
+      <div class="dossier-links-section">
+        <div class="objective-label">FIRST-PERSON LOCKOUT REPORTS &amp; WEEKLY CHARTS</div>
+        <div class="dossier-links">
+          <a href="/data" class="thread-chip accent">
+            📊 View <span id="dossier-count">…</span> lockout reports →
+          </a>
+          <a href="https://discuss.ai.google.dev/t/198824" target="_blank" rel="noopener noreferrer" class="thread-chip">
+            Forum #198824 (Account Disabled / 403) ↗
+          </a>
+          <a href="https://discuss.ai.google.dev/t/199195" target="_blank" rel="noopener noreferrer" class="thread-chip">
+            Forum #199195 (ToS Lockout Pile-On) ↗
+          </a>
+          <a href="https://discuss.ai.google.dev/t/123014" target="_blank" rel="noopener noreferrer" class="thread-chip">
+            Forum #123014 (Unanswered Appeals) ↗
+          </a>
+        </div>
+      </div>
+
+      <form method="dialog" class="dossier-footer">
+        <button type="button" id="btn-surrender-clout" class="iron-btn hidden">
+          Remove 10K+ Disguise (Try Plebeian Queue)
+        </button>
+        <button type="submit" id="btn-dossier-continue" value="continue" class="brass-cta">
+          <span>RETURN TO ENDLESS QUEUE (ACT IV)</span>
+        </button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ==================== INTERACTIVE QUEUE CASE FILE INSPECTOR (<dialog>) ==================== -->
+  <dialog id="case-dialog" closedby="any" aria-labelledby="case-dialog-title" class="iron-dialog">
+    <div class="iron-plate dossier-sheet">
+      <div class="rivet tl" aria-hidden="true"></div>
+      <div class="rivet tr" aria-hidden="true"></div>
+      <div class="rivet bl" aria-hidden="true"></div>
+      <div class="rivet br" aria-hidden="true"></div>
+
+      <div class="dossier-header">
+        <div class="case-profile-head">
+          <img id="case-avatar" src="" alt="" class="case-modal-avatar" />
+          <div>
+            <div id="case-eyebrow" class="gate-eyebrow">LOCKOUT REPORT</div>
+            <h1 id="case-dialog-title" class="dossier-heading">@developer</h1>
+            <div id="case-source-line" class="case-source-sub"></div>
+          </div>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="iron-btn close-x" aria-label="Close Case File">✕</button>
+        </form>
+      </div>
+
+      <p class="case-provenance">The excerpt below comes from the report. The character’s spoken lines are fictional.</p>
+      <blockquote id="case-full-quote" class="case-quote-box"></blockquote>
+
+      <pre id="case-copy-text" class="hidden-copy-source"></pre>
+
+      <div class="case-action-row">
+        <button type="button" id="btn-case-boost-clout" class="brass-cta">
+          <span>📢 SIMULATE QUOTE POST (+350 CLOUT)</span>
+        </button>
+        <a id="case-source-link" href="#" target="_blank" rel="noopener noreferrer" class="iron-btn">
+          <span>OPEN ORIGINAL POST ↗</span>
+        </a>
+        <span class="copy-wrap">
+          <button type="button" class="iron-btn" command="--copy" commandfor="case-copy-text">
+            <span class="copy-icon" aria-hidden="true">📋</span>
+            <span>Copy Citation</span>
+          </button>
+          <span class="copy-tip" role="status"></span>
+        </span>
+      </div>
+
+      <a href="/data#remove-me" target="_blank" rel="noopener" class="ledger-mini-link">Remove me ↗</a>
+      <div class="case-nav-footer">
+        <button type="button" id="btn-case-prev" class="iron-btn">◀ Previous Supplicant</button>
+        <span id="case-index-label" class="case-idx-text">1 / 24 IN HALL</span>
+        <button type="button" id="btn-case-next" class="iron-btn">Next Supplicant ▶</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

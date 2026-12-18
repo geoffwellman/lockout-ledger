@@ -1,0 +1,96 @@
+import recorded from '../audio/queueTakes.json' with {type:'json'};
+// Fictional dialogue by costume. Keep this out of the case and sharing data.
+export const scripts = [
+  {
+    role: 'Auditor',
+    lines: [
+      'I can hear the billing cycle. Shh. There it is again.',
+      'I refreshed so fast I got tomorrow’s invoice.',
+      'Count the rivets. Go on. Four hundred and THREE.',
+      'Stop blinking. They bill per blink.'
+    ],
+    signed: 'Signed. Quick, countersign before it renews.'
+  },
+  {
+    role: 'Night shift',
+    lines: [
+      'It went green. For ONE FRAME. You saw it, right?',
+      'I slept eight hours. In parallel.',
+      'The hold music stopped. I can still hear it.',
+      'Two hundred OK. Two hundred OK. Sorry. Practising.'
+    ],
+    signed: 'I signed at three a.m. It’s still three a.m.'
+  },
+  {
+    role: 'Engineer',
+    lines: [
+      'Don’t move. I’ve nearly got the spinner cornered.',
+      'Put the semicolon back. He knows.',
+      'I cleared the cache. Now I remember everything.',
+      'Shh. The rate limit hunts by sound.'
+    ],
+    signed: 'I signed in pencil. We might need to roll back.'
+  },
+  {
+    role: 'Archivist',
+    lines: [
+      'I opened a ticket about my ticket. Now they’re nesting.',
+      'The queue moved! No. Earth rotated.',
+      'My appeal came back in my handwriting. I typed it.',
+      'Don’t fold that. That’s load-bearing paperwork.'
+    ],
+    signed: 'One signature. Three copies. Eat the original.'
+  }
+];
+
+// The short cuts start and end in pauses in the original studio takes.
+// Use the same performer for a role on both sides of the hall.
+const takes = [
+  [
+    ['plea_act2',1.04,3.25,'I pay two hundred dollars a month for AI Ultra!'],
+    ['plea_act4',1.17,2.67,'Just one Hydrogen or Neon call…']
+  ],
+  [
+    ['whisper_1',0,4.8,'Day six on AI Ultra… not a single human reply…'],
+    ['whisper_3',0,4.91,'Unless you have ten thousand followers on X, nobody ever reads your appeal…']
+  ],
+  [
+    ['whisper_2',0,2.96,'I only used the official IDE…'],
+    ['whisper_2',3.01,2.24,'Locked out of Neon mid-build…']
+  ],
+  [
+    ['plea_vip_clout',1.19,4.01,'Do you have any idea how many followers I have on X?!'],
+    ['plea_vip_clout',0,1.18,'Excuse me, Sir…']
+  ]
+];
+
+// Short lead-ins for an inspected file while its full take is unavailable.
+const asides=[
+  ['plea_act2',0,1.02,'Please, Sir!'],
+  ['whisper_1',2.53,2.31,'Not a single human reply…'],
+  takes[2][1],
+  takes[3][1]
+];
+
+export function queueClipId(variant,index){
+  return 'queue_'+variant+'_'+index;
+}
+const cursors = scripts.map(({lines}) => Math.floor(Math.random()*lines.length));
+const takeIndex = scripts.map(()=>0);
+export function queueLine(variant, signing, greeting=false) {
+  const {role, lines, signed} = scripts[variant];
+  const index=signing ? lines.length : cursors[variant]%lines.length;
+  const id=queueClipId(variant,index);
+  if(greeting && !recorded.includes(id)){
+    const choices=takes[variant];
+    const [clip,offset,duration,line]=choices[takeIndex[variant]++%choices.length];
+    return {role,line,clip,offset,duration};
+  }
+  if(!signing)cursors[variant]++;
+  const line=signing ? signed : lines[index];
+  if(!signing && !recorded.includes(id)){
+    const [clip,offset,duration,intro]=asides[variant];
+    return {role,line:intro,clip,offset,duration,followUp:line};
+  }
+  return {role,line,clip:recorded.includes(id) ? id : null,offset:0,duration:0};
+}

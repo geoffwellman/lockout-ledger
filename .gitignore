@@ -1,0 +1,39 @@
+# Dependencies, build products and local tooling
+node_modules/
+dist/
+.wrangler/
+.worktrees/
+.DS_Store
+*.log
+
+# Local credentials
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.pem
+*.key
+
+# Real reports. The repository carries fictional samples in sample-data/ instead.
+public/suspensions.json
+migrations/0002_seed_snapshot.sql
+
+# Working files of scripts/label-cases.mjs: exports of real reports, fetched posts, label SQL
+*.jsonl
+export*.json
+labels*.sql
+
+# Private working data and SQLite backups
+server/data/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Archived prototypes, campaign notes and launch media stay out of the public repository
+.archive_prototypes/
+launch/
+tweet-plan.md
+handover-*.md
