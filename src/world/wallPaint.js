@@ -70,10 +70,35 @@ function bay(c,side,i){
       rect(vermilion,254,188,90,14);
     }
   }else{
+    // Full-height adverts alternate with the department numbers.
+    const notices={
+      '0/4':['OWN LESS','RENT YOUR NEXT THOUGHT','01'],
+      '1/4':['STAY LOYAL','BILLING NEVER SLEEPS','02'],
+      '0/7':['SMILE','YOUR APPEAL IS ON CAMERA','03'],
+      '1/6':['BE PATIENT','THE QUEUE IS A PRIVILEGE','04'],
+      '0/10':['BE SEEN','FOLLOWERS ARE CURRENCY','05'],
+      '1/11':['GO HOME','REMOTE DENIAL AVAILABLE','06']
+    };
+    const poster=notices[side+'/'+i];
+    if(poster){
+      c.save();c.translate(255,153);c.rotate((rand()-.5)*.052);
+      rect('#161b1c',-181,-120,362,240);
+      rect(bone,-176,-115,352,230);
+      rect(vermilion,-170,-109,340,115);
+      c.fillStyle=bone;
+      c.beginPath();c.ellipse(0,-51,94,39,0,0,Math.PI*2);c.fill();
+      c.fillStyle=tar;c.beginPath();c.arc(0,-51,34,0,Math.PI*2);c.fill();
+      type('403',bone,-24,-43,23,48,'monospace');
+      type(poster[2],bone,-159,-75,21,54,'monospace');
+      c.textAlign='center';type(poster[0],tar,0,66,64,315);
+      type(poster[1],tar,0,97,19,302,'monospace');
+      c.restore();
+    }else{
     // Patches from removed signs and darker brush passes over old paint.
     rect('#10191548',92,91,284,101);
     for(let j=0;j<8;j++)rect('#79867c30',87+rand()*22,81+j*15,252+rand()*58,22);
     type((side?'E':'W')+' / '+(i+1),ink,338,245,27,110,'monospace');
+    }
   }
   // Rivet runs, scraped notices and runoff differ even on opposite walls.
   for(let j=0;j<18;j++){
@@ -155,13 +180,17 @@ export function signwrite(material,mobile){
           damp=smoothstep(.08,.5,damp+.12*sin(wall.z*1.9+east*2.));
         #endif
         float tide=(1.-smoothstep(.03,.5+.85*damp,wall.y))*step(0.,course)*step(course,13.);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.4,.34,.29)+.22*damp,tide);
+        // Dew beads under the main. The same trails darken paint and
+        // smooth the varnish, so reflections move with the player.
+        float trail=sin(29.*wall.z+.26*sin(wall.y*6.));
+        float dew=smoothstep(.78,1.,trail)*smoothstep(.22,.77,damp)*smoothstep(1.,4.,wall.y);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.4,.34,.29)+.22*damp,tide)*(1.-.31*dew);
       `)
       .replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.75+.17*roughnessFactor,wear);
         // Where the damp has soaked in, the paint keeps a dull shine.
-        roughnessFactor=mix(roughnessFactor,.46,tide*.55);
+        roughnessFactor=mix(roughnessFactor,.29,max(dew,.4*tide));
       `)
       .replace('#include <metalnessmap_fragment>',`
         #include <metalnessmap_fragment>

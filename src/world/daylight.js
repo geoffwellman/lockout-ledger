@@ -1,3 +1,4 @@
+import bounceMap from './bounce.png?inline';
 import { twill, dressDeveloper } from './wear.js';
 import { randomStream } from './foundry.js';
 import { floorMirror, polishFloor } from './surfaces.js';
@@ -68,6 +69,8 @@ const impact = /* glsl */ `
   float across=max(0.,dot(wn,vec3(-sideOfHall*.83,.51,.18)));
   float bayCentre=1.-smoothstep(1.05,3.2,abs(mod(wp.z+22.,6.5)-3.25));
   indirect+=vec3(.53,.38,.24)*underSill*across*(.38+.62*bayCentre);
+  vec3 bounceLight=texture2D(uBounce,(wp.xz+vec2(9.,28.))/vec2(18.,92.)).rgb;
+  indirect+=bounceLight*(.73-.48*wn.y)*exp(-.33*abs(wp.y-1.));
   outgoingLight+=diffuseColor.rgb*indirect*(1.-.59*metalnessFactor);
   #ifdef HALL_CAST
     // Window reflection on worn edges, with a warm kicker from the desk.
@@ -98,9 +101,12 @@ const impact = /* glsl */ `
 `;
 
 export function hallMaterials(environment, pulse) {
+  const irradiance=new T.TextureLoader().load(bounceMap);
+  irradiance.flipY=false;
   function project(shader) {
+    shader.uniforms.uBounce={value:irradiance};
     shader.uniforms.uPulse=pulse;
-    shader.fragmentShader = aperture + pulseSource + shader.fragmentShader
+    shader.fragmentShader = "uniform sampler2D uBounce;\n" + aperture + pulseSource + shader.fragmentShader
       .replace('#include <lights_fragment_begin>',lights)
       .replace('#include <opaque_fragment>',impact);
   }
@@ -301,7 +307,7 @@ export function airPass(world) {
         vec2 r=vec2(clamp(60./dist,2.,14.))/dimensions;
         float ao=contact(p,vec2(r.x,0.))+contact(p,vec2(0.,r.y));
         ${world.mobile ? '' : 'ao+=contact(p,r*.49)+contact(p,vec2(r.x,-r.y)*.49);'}
-        col*=1.-min(.68,ao*.32);
+        col*=1.-min(.68,ao*.39);
         // Keep the cold skylight in shadow and the low sun on the brass.
         float shade=1.-smoothstep(.0,.24,col.g);
         col+=vec3(.0017,.0036,.0065)*shade;

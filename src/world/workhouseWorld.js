@@ -1,3 +1,4 @@
+import { pipework } from './pipework.js';
 import { inspection, pressureLines } from './inspection.js';
 import { bootShadows } from './grounding.js';
 import {skirtPost} from './aisle.js';
@@ -205,6 +206,7 @@ export class WorkhouseWorld {
     this.buildEnvironmentMap();
     this.lightMaterials = hallMaterials(this.scene.environment, this.pulse);
     this.buildRationHall();
+    this.leaks=pipework(this);
     this.buildDispensaryAndModelShrines();
     this.buildRationOverseerAndHydraulicCrane();
     this.archiveLights=furnish(this,bays);
@@ -2066,6 +2068,7 @@ export class WorkhouseWorld {
     dust.height.value = this.canvas.height;
 
     this.animateGrates(drift);
+    this.leaks(drift);
     for (const sp of this.steamPuffs) {
       sp.sprite.visible=!this.vipCarpetGroup.visible;
       const cycle = ((drift * 0.42 + sp.offset) % 2.4) / 2.4;
