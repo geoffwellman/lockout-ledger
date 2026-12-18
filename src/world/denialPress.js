@@ -18,6 +18,14 @@ export class DenialPress {
     this.root.visible = false;
     const die = this.die = new THREE.Group();
     this.root.add(die);
+    // Keep the contact patch on the brass even when the shadow camera
+    // is following the player down the aisle.
+    this.contact = new THREE.Mesh(new THREE.PlaneGeometry(1.68,.71),
+      new THREE.MeshBasicMaterial({color:0x130907,transparent:true,depthWrite:false,
+        map:world.makeRadialGlowTexture('#ffffff'),opacity:0}));
+    this.contact.rotation.x=-Math.PI/2;
+    this.contact.position.set(0,deck+.004,trayZ);
+    this.root.add(this.contact);
     const {iron}=world.finishes;
     const gold = new THREE.MeshStandardMaterial({color:0xfeb657, ...world.patina});
     const part = (geo, material, y, parent = die) => {
@@ -159,6 +167,10 @@ export class DenialPress {
     this.die.rotation.set(.046*this.lift,.26*arc+.17*offset,
       .16*arc + .047*this.lift - .055*this.load);
     this.die.visible = draw > 0;
+    const near = square*(1-smooth(this.die.position.y-deck,0,1.34));
+    this.contact.visible=near>0;
+    this.contact.material.opacity=.92*near;
+    this.contact.scale.set(.78+.22*near,.64+.36*near,1);
     const rebound = t<0 || quiet ? 0 : Math.exp(-t*6.7)*Math.sin(32*t);
     const compression = .183*rebound + .15*smooth(t,0,.042)*(1-smooth(t,.237,.378));
     this.face.setVerdict(t >= 0);

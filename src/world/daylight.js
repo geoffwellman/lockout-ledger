@@ -69,6 +69,18 @@ const impact = /* glsl */ `
   float bayCentre=1.-smoothstep(1.05,3.2,abs(mod(wp.z+22.,6.5)-3.25));
   indirect+=vec3(.53,.38,.24)*underSill*across*(.38+.62*bayCentre);
   outgoingLight+=diffuseColor.rgb*indirect*(1.-.59*metalnessFactor);
+  #ifdef HALL_CAST
+    // Window reflection on worn edges, with a warm kicker from the desk.
+    // The lower coat falls into the shadow of the body.
+    float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+    float rim=edge*edge*smoothstep(.08,1.25,wp.y);
+    float windowSide=max(0.,dot(wn,vec3(-.81,.46,-.36)));
+    float counterSide=max(0.,dot(wn,vec3(.88,.19,-.43)));
+    float stage=1.-smoothstep(-19.,-6.,wp.z);
+    outgoingLight+=rim*(vec3(.26,.58,1.)*windowSide*(.55+.4*bayCentre)
+      +vec3(1.,.42,.12)*counterSide*(.14+.56*stage));
+    outgoingLight*=.68+.32*smoothstep(.015,.45,wp.y);
+  #endif
   if(uPulse < 1.) {
     vec3 delta = wp - die;
     float distanceToDie = length(delta);
@@ -105,6 +117,7 @@ export function hallMaterials(environment, pulse) {
   return root=>root.traverse(obj=>{
     const m=obj.material;
     if (!m?.isMeshStandardMaterial) return;
+    if(obj.isSkinnedMesh)m.defines={...m.defines,HALL_CAST:1};
     // Three uses scene.environmentIntensity unless a material owns its map.
     if (!m.envMap && m.envMapIntensity!==1) m.envMap=environment;
     m.onBeforeCompile=m.userData.paving ? projectFloor : m.userData.workwear ? projectCloth : project;

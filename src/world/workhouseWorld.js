@@ -1,3 +1,4 @@
+import { bootShadows } from './grounding.js';
 import {skirtPost} from './aisle.js';
 import { Stride } from './stride.js';
 import { ThirdPerson } from './thirdPerson.js';
@@ -69,6 +70,7 @@ const BARRIER_SHADER = {
     uniform float uTime;
     uniform float uPulse;
     uniform float uVipMode;
+    uniform float uFocus;
     varying vec2 vUv;
     varying vec3 vNormal;
     varying vec3 vViewPos;
@@ -102,6 +104,9 @@ const BARRIER_SHADER = {
       float alpha = (.012 + fresnel*.08 + edge*.26 + falloff*(scan*.05 + grid*.13))*.24;
       alpha += alert*(edge*.32 + grid*falloff*.09 + smoothstep(.2,1.6,radius)*
                       (grid*(.47*wake + .26*crest) + .052*crest));
+      // Let the alert travel along the perimeter without masking the grip.
+      float sightline = 1. - smoothstep(1.45,4.1,abs(offset.x));
+      alpha *= 1. - .78*uFocus*sightline;
       gl_FragColor = vec4(field, alpha * (1.0 - .55*uVipMode));
     }
   `
@@ -238,6 +243,7 @@ export class WorkhouseWorld {
     this.scene.add(this.camera);
     this.lightMaterials(this.scene);
     this.thirdPerson = new ThirdPerson(this);
+    this.groundCast = bootShadows(this);
     signwrite(this.wallFinish,this.mobile);
 
     this.quality=new HallQuality(this);
@@ -788,6 +794,7 @@ export class WorkhouseWorld {
     this.barrierUniforms = {
       uTime: { value: 0 },
       uPulse: this.pulse,
+      uFocus: { value: 0 },
       uVipMode: { value: 0 }
     };
     const barrierMat = new THREE.ShaderMaterial({
@@ -1861,6 +1868,7 @@ export class WorkhouseWorld {
     const shot = this.rejecting;
     const beat = this.press.time ?? 0;
     const focus = shot ? THREE.MathUtils.smoothstep(beat,-2.66,-1.62) * (1-THREE.MathUtils.smoothstep(beat,.92,1.64)) : 0;
+    this.barrierUniforms.uFocus.value = focus;
     this.barrierUniforms.uTime.value = this.reducedMotion ? 0 : timeSec;
     this.pulse.value = Math.min(1, this.pulse.value + dt);
 
@@ -1982,13 +1990,30 @@ export class WorkhouseWorld {
       this.playerPos.z
     );
     this.camera.rotation.order = 'YXZ';
-    const aim = Math.atan2(this.playerPos.x, this.playerPos.z + 17.4);
+    // Follow the working hand on its way up. Settle square to the tray
+    // for the drop, then recoil once, in time with the press spring.
+    if (focus && !this.reducedMotion) {
+      const lift=THREE.MathUtils.smoothstep(beat,-1.58,-.58);
+      const settle=THREE.MathUtils.smoothstep(beat,-.51,.035);
+      const travel=THREE.MathUtils.smoothstep(beat,-1.45,-.025);
+      const recoil=beat<0 ? 0 : .24*(1-Math.exp(-beat*44))*Math.exp(-beat*5);
+      const dolly=focus*(.51*travel-recoil)*(this.camera.aspect<.85 ? .37 : 1);
+      const yaw=Math.atan2(this.playerPos.x,this.playerPos.z+17.4);
+      const slide=-.32*lift*(1-settle);
+      this.camera.position.x+=slide*Math.cos(yaw)-dolly*Math.sin(yaw);
+      this.camera.position.z-=slide*Math.sin(yaw)+dolly*Math.cos(yaw);
+      this.camera.position.y+=.087*lift*(1-settle)-.24*recoil;
+    }
+    const aim = Math.atan2(this.camera.position.x, this.camera.position.z + 17.4);
     const turn = aim - this.yaw;
     this.camera.rotation.y = this.yaw + focus*Math.atan2(Math.sin(turn),Math.cos(turn));
     const lookDown = THREE.MathUtils.smoothstep(beat,-.65,.22);
     this.camera.rotation.x = THREE.MathUtils.lerp(this.pitch, .29 - lookDown*.235, focus);
     if (!this.reducedMotion && (shot || this.camera.fov !== 68)) {
-      this.camera.fov = 68 - focus * (this.camera.aspect < .8 ? 4 : 12);
+      // Open the frame a little before contact so both the hat and die
+      // fit while the player is still right against the counter.
+      const clearance=THREE.MathUtils.smoothstep(beat,-.35,0)*(1-THREE.MathUtils.smoothstep(beat,.08,.48));
+      this.camera.fov = 68 - focus * (this.camera.aspect < .8 ? 4 : 12-3.6*clearance);
       this.camera.updateProjectionMatrix();
     }
 
@@ -2370,6 +2395,7 @@ export class WorkhouseWorld {
 
     this.archiveLights(timeSec);
     this.thirdPerson.frame(this,dt,timeSec,closestOrphanObj?.pos);
+    this.groundCast();
     this.hatch.frame(dt,moving);
     this.moveSun(this.camera.position.z);
     this.composer.render();
