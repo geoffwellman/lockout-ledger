@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>403 · The waiting list</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#131b24;color:#f0eee8;font:14px system-ui;overflow:hidden}
+canvas{display:block}
+header,footer{position:fixed;left:0;width:100%;padding:clamp(16px,3vw,46px);pointer-events:none}
+header{top:0;background:linear-gradient(#111923c9,transparent)}
+h1{margin:5px 0;font-size:clamp(22px,3.6vw,48px);font-weight:550;letter-spacing:-.05em}
+small{color:#ff925d;letter-spacing:.19em;font:600 11px ui-monospace,monospace}
+p{color:#bfcad3;margin:4px 0}
+nav{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+footer{bottom:0;background:linear-gradient(transparent,#0c131eef);text-align:center}
+button{pointer-events:auto;font:600 13px system-ui;border:1px solid #92acb641;background:#17212be6;color:#dae2ea;padding:9px 15px;cursor:pointer;border-radius:5px}
+button:hover{border-color:#fff}
+button[aria-pressed=true]{background:#ebeee4;color:#0b1723}
+#actions{margin-top:8px}
+#actions button{color:#ffaf85;background:#1b1718}
+aside{position:fixed;right:4vw;top:15%;height:65%;width:min(28vw,40vh);overflow:hidden;border-radius:6px;background:#a3a6a9}
+aside img{object-fit:contain;height:100%;width:100%;display:block}
+aside span{position:absolute;left:10px;top:10px;padding:5px 8px;background:#101820e0;color:white;font:11px monospace;text-transform:uppercase;letter-spacing:.12em}
+@media(max-width:650px){aside{right:2vw;top:24%;height:auto}aside span{display:none}}
+@media(max-width:650px){button{font-size:11px;padding:7px 9px}p{font-size:12px}}
+</style>
+</head>
+<body>
+<header><small>403 / PERSONNEL</small><h1>The waiting list</h1><p>Preparing the queue…</p></header>
+<aside hidden><img alt=""><span>Concept</span></aside>
+<footer><nav id="select"></nav><nav id="actions">
+<button>Stamp</button><button>Unionise</button><button>React</button><button>Dance</button><button>Pause</button><button hidden id="portrait">Close-up</button><button hidden>Hide art</button>
+</nav></footer>
+<script type="module" src="/scripts/queue-viewer.js"></script>
+</body>
+</html>

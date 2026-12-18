@@ -6,7 +6,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, meshopt, prune, textureCompress } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
-import { writeFile, mkdir, stat } from 'node:fs/promises';
+import { writeFile, mkdir, stat, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
@@ -53,6 +53,11 @@ for (const [id, size] of Object.entries({
   if (result.getRoot().listSkins().length !== doc.getRoot().listSkins().length) throw Error(id);
   bytes += (await stat('public' + path)).size;
   manifest.models[id] = path;
+}
+// The hero is packed separately from the original Tripo master.
+manifest.models.revoked='/assets/models/revoked.glb';
+for(const file of await readdir('public/assets/models')){
+  if (/^queue_[a-z]+[.]glb$/.test(file)) manifest.models[file.slice(0,-4)]='/assets/models/'+file;
 }
 manifest.models.incognito_boxer=await packBoxer();
 manifest.models.incognito_petitioner=await packPetitioner();

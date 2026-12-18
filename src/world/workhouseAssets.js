@@ -11,6 +11,7 @@ export class WorkhouseAssets {
 
     this.textures = {};
     this.models = {};
+    this.queueSkins = new Map();
     this.manifest = { models: {} };
   }
 
@@ -62,6 +63,7 @@ export class WorkhouseAssets {
     const modelIds = [
       'ration_overseer',
       'orphan_developer',
+      'revoked',
       'gaslamp_lantern',
       'rusty_403_ticket',
       'brass_token_bowl',
@@ -77,6 +79,12 @@ export class WorkhouseAssets {
     // Reuse the same skin, joints, textures and vertex attributes at range.
     const distant = new THREE.FileLoader().setResponseType('arraybuffer')
       .loadAsync('/assets/models/queue-distant.bin').catch(()=>null);
+    // Stream the cast independently of the Play gate. Each skin replaces only
+    // the body in its slot so a live case, signature or conversation survives.
+    this.castLoads = new Map();
+    for(const [id,url] of Object.entries(this.manifest.models)){
+      if(id.startsWith('queue_')) this.castLoads.set(id,this.loadQueueSkin(id,url));
+    }
     let loaded = 0;
     await Promise.all(
       modelIds.map(async (id) => {
@@ -94,6 +102,7 @@ export class WorkhouseAssets {
               if (child.material.map) child.material.map.anisotropy = 8;
             }
           });
+          if(id==='revoked')gltf.scene.animations=gltf.animations;
           this.models[id] = gltf.scene;
         } catch {
           console.warn(`[WorkhouseAssets] Fallback procedural mesh will be used for ${id}`);
@@ -104,18 +113,47 @@ export class WorkhouseAssets {
     );
 
     const buffer=await distant;
-    if(buffer && buffer.byteLength%6===0) this.models.orphan_developer?.traverse(node=>{
-      if(!node.isSkinnedMesh) return;
-      const base=node.geometry;
-      const indices=new Uint16Array(buffer);
-      if(!indices.length || indices.length%3 || indices.some(i=>i>=base.attributes.position.count))return;
-      this.nearBody=base;
-      this.farBody=new THREE.BufferGeometry();
-      for(const [name,attr] of Object.entries(base.attributes))this.farBody.setAttribute(name,attr);
-      this.farBody.setIndex(new THREE.BufferAttribute(indices,1));
-    });
+    this.registerSkin(this.models.orphan_developer,buffer);
     onProgress(100, 'Assembling the hall…');
     return this;
+  }
+
+  async loadQueueSkin(id,url) {
+    try {
+      const lod=this.manifest.distant?.[id] ?? url.replace(/\.glb$/,'.bin');
+      const [gltf,buffer]=await Promise.all([
+        this.gltfLoader.loadAsync(url),
+        new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(lod).catch(()=>null)
+      ]);
+      const model=gltf.scene;
+      if(!model.getObjectByName('mixamorigHips'))return false;
+      model.traverse(m=>{
+        if(!m.isSkinnedMesh)return;
+        m.castShadow=m.receiveShadow=true;
+        if(m.material.map)m.material.map.anisotropy=4;
+        m.material.envMapIntensity=.92;
+        m.material.color.multiplyScalar(1.24);
+      });
+      this.registerSkin(model,buffer);
+      this.models[id]=model;
+      return true;
+    } catch(error) {
+      console.warn('Using the resident queue model for '+id,error);
+      return false;
+    }
+  }
+
+  registerSkin(model,buffer){
+    if(!buffer || buffer.byteLength%6)return;
+    model?.traverse(node=>{
+      if(!node.isSkinnedMesh)return;
+      const near=node.geometry,indices=new Uint16Array(buffer);
+      if(!indices.length || indices.some(i=>i>=near.attributes.position.count))return;
+      const far=new THREE.BufferGeometry();
+      for(const [name,attr] of Object.entries(near.attributes))far.setAttribute(name,attr);
+      far.setIndex(new THREE.BufferAttribute(indices,1));
+      this.queueSkins.set(near,{near,far});
+    });
   }
 
   // The petition chest and the phonograph share one carved register shell.

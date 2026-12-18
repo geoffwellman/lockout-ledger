@@ -96,7 +96,13 @@ export class DenialPress {
     if (this.appeal) this.appeal.material.map.offset.y = appeals.indexOf(appeal) / appeals.length;
   }
 
+  plead(seconds, impact) {
+    this.start(seconds, impact);
+    this.offerDuration=seconds;
+  }
+
   start(seconds, impact) {
+    this.offerDuration=0;
     this.active = true;
     this.time = -seconds;
     this.impact = impact;

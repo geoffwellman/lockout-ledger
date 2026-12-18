@@ -125,6 +125,7 @@ function stanchions(scene,metal,mobile){
   }));
   const rope=new T.TubeGeometry(path,mobile?18:30,.026,mobile?6:10);
   const rails=fittings(scene,rope,velvet(mobile));
+  const spans=[];
   const random=randomStream(404);
   for(const s of [-1,1])for(let i=0;i<barrier.count;i++){
     const x=s*barrier.x,z=barrier.start-i*barrier.span;
@@ -132,13 +133,54 @@ function stanchions(scene,metal,mobile){
     if(i>0){
       // Vary the slack a little so the line of ropes is not ruled.
       const slack=.86+random()*.3;
+      spans.push({x,z:z+half,slack,drop:0,hold:0});
       rails(x,.83,z+half,1,slack,1,0,0,0,random()<.3?0xe9d2d2:0xffffff);
       for(const end of [-1,1])caps(x,.83,z+half+end*reach,1,1,1,-end*slope*slack,end<0?Math.PI:0);
     }
   }
   posts.finish();
-  rails.finish();
-  caps.finish();
+  const cords=rails.finish(),ends=caps.finish();
+  cords.name='Retracting velvet';
+  const part=new T.Object3D();
+  cords.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  ends.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  // Both ferrules slide down the posts, paying in the slack until the
+  // cord is flush with the paving. Keep one draw call for all the ropes.
+  return (player,dt)=>{
+    let changed=false;
+    for(let i=0;i<spans.length;i++){
+      const span=spans[i];
+      const dx=Math.abs(player.x-span.x);
+      const dz=Math.max(0,Math.abs(player.z-span.z)-half);
+      const distance=Math.hypot(dx,dz);
+      if(distance<.91)span.hold=.28;
+      else span.hold=Math.max(0,span.hold-dt);
+      const wanted=span.hold?1:1-T.MathUtils.smoothstep(distance,.91,1.83);
+      if(!wanted && !span.drop)continue;
+      // Reopen quickly enough for a sprint and wait for the cloak to clear.
+      const next=Math.max(1-T.MathUtils.smoothstep(distance,.53,1.23),
+        T.MathUtils.damp(span.drop,wanted,wanted>span.drop?19:7,dt));
+      const drop=next<.001?0:next>.999?1:next;
+      if(drop===span.drop)continue;
+      span.drop=drop;
+      changed=true;
+      const height=.83-.782*drop;
+      const slack=span.slack*(1-.91*drop);
+      part.position.set(span.x,height,span.z);
+      part.scale.set(1,slack,1);
+      part.rotation.set(0,0,0);
+      part.updateMatrix();
+      cords.setMatrixAt(i,part.matrix);
+      part.scale.set(1,1,1);
+      for(const end of [-1,1]){
+        part.position.z=span.z+end*reach;
+        part.rotation.set(-end*slope*slack,end<0?Math.PI:0,0);
+        part.updateMatrix();
+        ends.setMatrixAt(2*i+(end>0?1:0),part.matrix);
+      }
+    }
+    if(changed)cords.instanceMatrix.needsUpdate=ends.instanceMatrix.needsUpdate=true;
+  };
 }
 
 // Extrude a shallow channel with chamfered shoulders. The lip turns down
@@ -191,7 +233,7 @@ function lens(){
 
 export function queueRails({scene,mobile}){
   const metal=workedBrass(mobile);
-  stanchions(scene,metal,mobile);
+  const retract=stanchions(scene,metal,mobile);
   const random=randomStream(193);
   // Shift the wear pattern independently of the joints and glass.
   const plates=[0,.32,.71].map(offset=>fittings(scene,channel(offset),metal,false));
@@ -216,4 +258,5 @@ export function queueRails({scene,mobile}){
     }
   }
   for(const batch of [backing,...plates,glass,screws])batch.finish();
+  return retract;
 }

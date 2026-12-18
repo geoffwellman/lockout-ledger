@@ -1456,7 +1456,7 @@ async function boot() {
         pleaKeyHint.textContent = '[SPACE / E]   ·   ' + appeal.model.toUpperCase() + ' APPEAL';
         pleaSub.textContent = '← Move to choose →   ·   ' + appeal.difficulty + ' catch  +' + appeal.bonus;
         if (world.mobile) pleaLabel.textContent = 'Beg for ' + appeal.model;
-      } else pleaSub.textContent = 'WASD to walk · Shift to run';
+      } else pleaSub.textContent = 'WASD to walk · Shift to run · V for view';
       if (!atCounter) pleaLabel.textContent = world.approachCounter ? 'Approaching…' : 'Walk to the counter';
       btnPlead.classList.toggle('ready', !world.approachCounter);
     } else if (act === 2) {
@@ -1671,7 +1671,7 @@ async function boot() {
       receiptMeter.style.setProperty('--catch-left', (1 - appeal.end / burnTime) * 100 + '%');
       receiptMeter.style.setProperty('--catch-right', (1 - appeal.start / burnTime) * 100 + '%');
       audio.playVoice('plea_act1', { bus: 'player' });
-      world.press.start(instantForTest ? .08 : 3.3, () => {
+      world.press.plead(instantForTest ? .08 : 3.3, () => {
         pleaBusy = false;
         recordDenial();
         pleasRejected++;
@@ -1703,7 +1703,7 @@ async function boot() {
       pleaBusy = true;
       world.receipt.visible = false;
       audio.playVoice('plea_act2', { bus: 'player' });
-      world.press.start(instantForTest ? .08 : 3.35, () => {
+      world.press.plead(instantForTest ? .08 : 3.35, () => {
         pleaBusy = false;
         recordDenial();
         pleasRejected++;
@@ -1766,7 +1766,7 @@ async function boot() {
     } else if (act === 4) {
       pleaBusy = true;
       audio.playVoice('plea_act4', { bus: 'player' });
-      world.press.start(instantForTest ? .08 : 2.7, () => {
+      world.press.plead(instantForTest ? .08 : 2.7, () => {
         pleaBusy = false;
         const exIdx = act4Idx;
         const ex = ACT4_EXCUSES[exIdx % ACT4_EXCUSES.length];
@@ -1974,6 +1974,10 @@ async function boot() {
     if (!started || perksDialog.open || dossierDialog.open || caseDialog.open || lookupDialog.open || world.cinematic) return;
     if (questActive) {
       quest.key(e);
+      return;
+    }
+    if (!e.repeat && e.code === 'KeyV') {
+      world.thirdPerson.enabled = !world.thirdPerson.enabled;
       return;
     }
     if (!e.repeat && e.code === 'KeyI') {

@@ -1,0 +1,157 @@
+import {playerSkin} from './playerSkin.js';
+import { characterClips, swingClips } from './characterClips.js';
+import { evidenceFile } from './evidenceFile.js';
+import { offerBowl } from './offer.js';
+import * as T from 'three';
+import { cycleLength, stance } from './stride.js';
+import { mantle } from './revokedMantle.js';
+
+const {smoothstep,clamp,lerp}=T.MathUtils;
+
+// Control points in metres drive the grip and ground contacts on top of
+// the imported skeleton. The soles are at zero, with the mask facing +Z.
+export function bindRevoked(world){
+  const src=world.assets.instantiate('revoked',1.83,{alignBottom:true,rotY:-Math.PI/2});
+  if(!src)return null;
+  src.updateMatrixWorld(true);
+  const root=new T.Group();
+  if(!src.getObjectByName("mixamorigHips"))return null;
+  const skin=playerSkin(src,world.assets.models.revoked.animations);
+  root.add(src);
+  root.name='The Revoked';
+  function joint(name,parent,x,y,z){
+    const b=new T.Group();
+    b.name=name;b.position.set(x,y,z);
+    parent.add(b);
+    return b;
+  }
+  const hips=joint('Hips',root,0,.945,0);
+  const spine=joint('Spine',hips,0,.091,0);
+  const head=joint('Head',spine,0,.505,0);
+  const limbs=[-1,1].map(s=>{
+    const side=s<0?'R_':'L_';
+    const arm=joint(side+'Upperarm',spine,s*.178,.411,0);
+    const fore=joint(side+'Forearm',arm,s*.147,-.208,0);
+    return {s,arm,fore};
+  });
+
+  src.traverse(obj=>{
+    if(!obj.isMesh)return;
+    obj.castShadow=obj.receiveShadow=true;
+    obj.material=obj.material.clone();
+    obj.material.envMapIntensity=.48;
+  });
+  // The visor and rear indicator share a cool, self-lit strip.
+  const strip=new T.MeshBasicMaterial({color:0x71f6ff,toneMapped:false});
+  const hardware=new T.MeshStandardMaterial({color:0x8a724d,metalness:.68,roughness:.45});
+  function fitting(parent,geo,material,x,y,z){
+    const m=new T.Mesh(geo,material);
+    m.position.set(x,y,z);
+    parent.add(m);
+    return m;
+  }
+  fitting(head,new T.BoxGeometry(.053,.005,.006),strip,0,.131,.105);
+  fitting(head,new T.BoxGeometry(.071,.022,.012),hardware,0,.064,-.124);
+  fitting(head,new T.BoxGeometry(.052,.006,.003),strip,0,.064,-.131);
+  const helmet=new T.Group();
+  head.add(helmet);
+  for(const detail of head.children.slice())if(detail!==helmet)helmet.add(detail);
+  skin.mount(helmet,'Head');
+  const cloth=mantle(root);
+  const bowl=world.assets.instantiate('brass_token_bowl',.208);
+  const rewards=new T.Group();
+  if(bowl){
+    const facet=new T.OctahedronGeometry(.025);
+    for(const [index,color] of [0x38bdf8,0xfbbf24,0xc084fc].entries()){
+      const token=new T.Mesh(facet,new T.MeshStandardMaterial({
+        color,emissive:color,emissiveIntensity:2,roughness:.17
+      }));
+      token.position.set((index-1)*.048,index===1 ? .057 : .041,index===1?-.02:.023);
+      rewards.add(token);
+    }
+    bowl.add(rewards);
+    bowl.position.set(-.169,-.113,.176);
+    hips.add(bowl);
+    const loop=fitting(hips,new T.TorusGeometry(.021,.003,6,16),hardware,-.159,-.001,.099);
+    loop.rotation.y=-.7;
+    const strap=fitting(hips,new T.BoxGeometry(.023,.11,.009),
+      new T.MeshStandardMaterial({color:0x39251b,roughness:.83}),-.157,.025,.079);
+    strap.rotation.x=-.3;
+    strap.rotation.y=-.64;
+    fitting(hips,new T.TorusGeometry(.026,.003,6,16),hardware,-.161,-.039,.102).rotation.y=.72;
+  }
+  const offer=offerBowl(bowl,spine,limbs);
+  const showFile=evidenceFile(limbs[1].fore);
+  const reaction=characterClips(),swingFoot=swingClips();
+  world.lightMaterials(root);
+  return {root,pose(state){
+    const {phase=0,gait=0,run=0,pitch=0,time=0,reduced=false,turn=0,
+      tail=gait*(.62+.38*run),plea=0,hit=0,files=0}=state;
+    let duck=state.duck??0;
+    const {slump,look,glance,cheer,nod,carry}=reaction(state,time,gait,reduced,plea,hit);
+    duck*=1-smoothstep(plea,0,.41);
+    const kneel=smoothstep(plea,.13,.86);
+    const raise=smoothstep(plea,.57,1.22);
+    const bow=Math.sin(Math.PI*kneel);
+    const angle=phase*2*Math.PI;
+    const swing=Math.cos(angle-.21)*gait;
+    const weight=(1-gait)*Math.sin(time*1.05)*(reduced?0:.023);
+    const breath=reduced?0:Math.sin(time*2.36)*(1-gait);
+    const twist=.14*swing+.22*turn;
+    const lean=(.078+.122*run)*gait+.46*duck+.012*breath+.24*bow+.08*kneel-.31*hit+.172*slump-.076*cheer;
+    const contact=stance(run,duck);
+    const cycle=cycleLength(run,duck);
+    const reach=cycle*contact*.5*gait;
+    // Both legs are .812 m long. Lower the pelvis at heel strike and
+    // toe-off so a flat boot never has to reach past a straight knee.
+    const load=Math.cos(2*angle+.98);
+    hips.position.y=.937-.387*duck-(.043+(reduced?0:.038*load))*gait;
+    hips.position.y=lerp(hips.position.y,.501,kneel);
+    hips.position.y-=.106*hit+.042*slump;
+    for(const limb of limbs){
+      const t=(phase+(limb.s<0 ? .5 : 0))%1;
+      limb.air=clamp((t-contact)/(1-contact),0,1);
+      if(t<contact){
+        limb.z=reach*(1-2*t/contact);
+        limb.lift=limb.roll=0;
+      }else{
+        swingFoot(limb,(t-contact)/(1-contact),run,reach,gait,duck);
+      }
+      // The right knee settles onto the paving. The leading foot
+      // stays flat and the trailing boot rolls onto the toe.
+      limb.z=lerp(limb.z,limb.s<0 ? -.407 : .375,kneel);
+      if(limb.s<0){limb.lift+=.072*kneel;limb.roll+=.72*kneel;}
+      limb.z+=limb.s*.18*hit;
+      if(limb.s>0)limb.lift+=.082*hit;
+      const maxHeight=.133+limb.lift+Math.sqrt(.812**2-limb.z**2);
+      hips.position.y=Math.min(hips.position.y,maxHeight-.002);
+    }
+    // Weight shift belongs to the torso. Translating the hip root would
+    // also drag a planted foot sideways.
+    spine.rotation.set(lean,twist,-.046*Math.sin(angle)*gait-.135*turn+weight-.044*carry);
+    head.rotation.set(-lean-.45*pitch-.016*breath+.22*bow-.25*raise-.18*hit+.39*slump-.28*look+nod,
+      -twist+.41*turn+glance,.044*turn-.52*weight);
+    for(const {s,arm,fore} of limbs){
+      arm.rotation.set(-lean+.115+s*swing*(.46+.33*run)+.012*breath-.5*hit,0,-s*(.442-.068*duck-.55*hit),'XYZ');
+      fore.rotation.x=-.21-(.36+.56*run)*gait-.45*duck;
+      arm.rotation.x+=.12*slump-.14*look;
+      fore.rotation.x-=.13*look;
+      if(s>0){
+        // Keep the folder outside the swinging knee and clear of the bowl.
+        arm.rotation.x=lerp(arm.rotation.x,-lean+.14+.19*swing,carry);
+        arm.rotation.z+=.18*carry;
+        fore.rotation.x=lerp(fore.rotation.x,-.29-.37*gait,carry);
+      }
+      arm.rotation.x-=cheer*(s>0?1.38:.9);
+      arm.rotation.z+=s*cheer*(s>0 ? .86 : .49);
+      fore.rotation.x-=cheer*(s>0 ? .94 : .72);
+    }
+    if(bowl)bowl.rotation.set(.18*gait*Math.sin(angle),.18*turn,.18+swing*.19);
+    rewards.visible=state.victory>=0;
+    if(rewards.visible)rewards.rotation.y=reduced?0:time*.55;
+    showFile(files,carry,reduced?0:gait*Math.sin(angle*2));
+    offer(plea);
+    skin.apply(state,hips,spine,head,limbs,slump,carry,cheer);
+    cloth(reduced?0:tail,time,Math.max(duck,kneel),hips,spine,reduced?0:turn,reduced);
+  }};
+}

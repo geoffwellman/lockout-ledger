@@ -169,7 +169,7 @@ export function lightHall(world) {
   world.scene.fog.density=.018;
   world.bloomPass.strength=.108;
   world.bloomPass.radius=.31;
-  const light = new T.DirectionalLight(0xffe5bd,24.5);
+  const light = new T.DirectionalLight(0xc2ddff,19.5);
   world.hallSun=light;
   light.castShadow = true;
   light.shadow.mapSize.setScalar(world.mobile ? 768 : 1536);
@@ -178,7 +178,7 @@ export function lightHall(world) {
   light.shadow.normalBias=.019;
   light.shadow.bias=-.00018;
   light.shadow.radius=2;
-  world.scene.add(light,light.target,new T.HemisphereLight(0x9ccff7,0x76614d,.4));
+  world.scene.add(light,light.target,new T.HemisphereLight(0xb3d8ff,0x6a7585,.56));
   let last;
   return z=>{
     // Move by whole metres so small camera motions leave the map stable.
@@ -292,12 +292,12 @@ export function airPass(world) {
         // Keep the cold skylight in shadow and the low sun on the brass.
         float shade=1.-smoothstep(.0,.24,col.g);
         col+=vec3(.0017,.0036,.0065)*shade;
-        vec3 haze=mix(vec3(.38,.69,1.),vec3(1.,.67,.35),smoothstep(-.38,.55,-ray.x));
+        vec3 haze=mix(vec3(.38,.69,1.),vec3(.75,.88,1.),smoothstep(-.38,.55,-ray.x));
         if(basement) haze=vec3(1.,.65,.31);
         if(basement) col+=haze*scatter*(.006+.048*facing);
         else {
-          col+=mix(haze,vec3(1.,.80,.52),.76)*scatter*(.018+.062*facing);
-          col=mix(col,vec3(.046,.077,.102),1.-exp(-.0045*clamp(dist-3.,0.,45.)));
+          col+=mix(haze,vec3(.62,.81,1.),.56)*scatter*(.018+.062*facing);
+          col=mix(col,vec3(.065,.105,.146),1.-exp(-.0068*clamp(dist-3.,0.,45.)));
         }
         gl_FragColor=vec4(col,1.);
       }`

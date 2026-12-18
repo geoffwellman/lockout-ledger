@@ -1,5 +1,8 @@
+import {skirtPost} from './aisle.js';
+import { Stride } from './stride.js';
+import { ThirdPerson } from './thirdPerson.js';
 import { reportByline } from '../reportSource.js';
-import { loadPetitioner } from './petitioner.js';
+import {bindCast,queueSlot} from './queueCast.js';
 import { ReceiptFlight } from './receiptFlight.js';
 import { outfits, trackedMud, worktop } from './wear.js';
 import { fitBowlHands } from './bowlHands.js';
@@ -136,6 +139,7 @@ export class WorkhouseWorld {
     this.velZ = 0;
     this.velX = 0;
     this.shakeAmount = 0;
+    this.stride = new Stride();
     this.walkBobPhase = 0;
 
     // Bowl & Overseer animation state
@@ -233,6 +237,7 @@ export class WorkhouseWorld {
 
     this.scene.add(this.camera);
     this.lightMaterials(this.scene);
+    this.thirdPerson = new ThirdPerson(this);
     signwrite(this.wallFinish,this.mobile);
 
     this.quality=new HallQuality(this);
@@ -367,7 +372,7 @@ export class WorkhouseWorld {
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    queueRails(this);
+    this.retractRails=queueRails(this);
     trackedMud(this.scene);
 
     // Plush Gold-Trimmed VIP Clout Runner Carpet (revealed only for 10K+ X accounts!)
@@ -1272,6 +1277,23 @@ export class WorkhouseWorld {
     return tex;
   }
 
+  dressQueueActor(actor,id,name){
+    const {height,bodyPivot}=actor;
+    const model=this.assets.instantiate(id,height,{alignBottom:true,rotY:-Math.PI/2});
+    if(!model)return false;
+    const rig=bindCast(this.assets,model,name,height);
+    if(!rig)return false;
+    const skin=model.getObjectByProperty('isSkinnedMesh',true);
+    model.position.y=actor.isVip ? .08 : 0;
+    this.lightMaterials(model);
+    bodyPivot.clear().add(model);
+    actor.rig=rig;
+    actor.skin=skin;
+    actor.detail=this.assets.queueSkins.get(skin.geometry);
+    actor.cast=name;
+    return true;
+  }
+
   populateOrphanQueue(cases = []) {
     for (const o of this.orphans) {
       if (!o.isVip) this.scene.remove(o.group);
@@ -1303,8 +1325,8 @@ export class WorkhouseWorld {
       for (const side of [-1, 1]) {
         if (idx >= cases.length) return;
         const c = cases[idx];
-        const variant = (idx + Math.floor(idx/4)) % 4;
-        const height = [1.79, 1.99, 1.67, 1.87][variant];
+        const {name,variant,height}=queueSlot(idx);
+        const id='queue_'+name;
         const [offset, facing] = side < 0 ? west : east;
         const x = side * offset;
         const g = new THREE.Group();
@@ -1312,7 +1334,7 @@ export class WorkhouseWorld {
         const baseYaw = -side * THREE.MathUtils.degToRad(facing);
         g.rotation.y = baseYaw;
 
-        const glbOrphan = this.assets.instantiate('orphan_developer', height, {
+        const glbOrphan = !this.assets.models[id] && this.assets.instantiate('orphan_developer', height, {
           alignBottom: true,
           rotY: MODEL_YAW.orphan
         });
@@ -1321,7 +1343,7 @@ export class WorkhouseWorld {
         if (glbOrphan) {
           glbOrphan.traverse(obj => {
             if (!obj.isMesh) return;
-            if (obj.geometry === this.assets.nearBody) skin=obj;
+            if (obj.isSkinnedMesh) skin=obj;
             obj.material = obj.material.clone();
             // The cloth shader dyes the garments. Lift the scanned skin and bowl a little.
             if (obj.isSkinnedMesh) obj.material.color.multiplyScalar(1.3);
@@ -1353,8 +1375,8 @@ export class WorkhouseWorld {
         shade.position.y=.013;
         g.add(shade);
         this.lightMaterials(g);
-        this.orphans.push({
-          group: g,
+        const actor={
+          group: g, detail:this.assets.queueSkins.get(skin?.geometry),
           bodyPivot, glow, variant, height, skin, shade,
           rig,
           baseYaw,
@@ -1364,6 +1386,11 @@ export class WorkhouseWorld {
           pos: new THREE.Vector3(x, 1.5, z),
           phase: idx * 0.85,
           isVip: false
+        };
+        this.orphans.push(actor);
+        if(this.assets.models[id])this.dressQueueActor(actor,id,name);
+        else this.assets.castLoads.get(id)?.then(ready=>{
+          if(ready && this.orphans.includes(actor))this.dressQueueActor(actor,id,name);
         });
         idx++;
       }
@@ -1431,14 +1458,7 @@ export class WorkhouseWorld {
     this.playerSupplicant = entry;
     this.lightMaterials(entry.group);
     this.orphans.unshift(entry);
-    loadPetitioner(this.assets).then(actor=>{
-      if(this.playerSupplicant!==entry)return;
-      actor.root.position.y=.08;
-      actor.root.scale.setScalar(entry.height/1.83);
-      this.lightMaterials(actor.root);
-      bodyPivot.clear().add(actor.root);
-      entry.rig=actor.rig;
-    }).catch(error=>console.warn('Using the queue model for the spotlight',error));
+    this.dressQueueActor(entry,'revoked','revoked');
   }
 
   createOrphanPlacardMesh(c, isVip = false) {
@@ -1827,6 +1847,8 @@ export class WorkhouseWorld {
   }
 
   update(dt, timeSec, inputState, callbacks) {
+    this.bowlRig.visible=true;
+    this.bowlFill.intensity=.16;
     this.verdict.advance(dt);
     this.press.advance(dt);
     const shot = this.rejecting;
@@ -1849,7 +1871,8 @@ export class WorkhouseWorld {
     const targetEye = isCrouching ? 1.05 : 1.7;
     this.currentEyeHeight = THREE.MathUtils.lerp(this.currentEyeHeight, targetEye, Math.min(1, dt * 12));
 
-    let moving = false;
+    const startX=this.playerPos.x, startZ=this.playerPos.z;
+    let travel=0;
     if (this.chaseReceipt) {
       if (!this.receipt.visible || wish.lengthSq()) this.chaseReceipt = false;
       else wish.subVectors(this.receipt.position,this.playerPos).setY(0);
@@ -1880,20 +1903,24 @@ export class WorkhouseWorld {
     }
     if (!this.cinematic && wish.lengthSq() > 0.001 && this.fakeoutTimer < 0) {
       wish.normalize();
-      const baseSpeed = isCrouching ? 5.6 : inputState.sprint ? 12.2 : 8.4;
-      this.playerPos.x += wish.x * baseSpeed * dt;
-      this.playerPos.z += wish.z * baseSpeed * dt;
-      moving = true;
+      travel=this.stride.drive(wish,dt,inputState.sprint,isCrouching,this.chaseReceipt);
+      this.playerPos.x += wish.x*travel;
+      this.playerPos.z += wish.z*travel;
     }
 
-    if (Math.abs(this.velZ) > 0.05 || Math.abs(this.velX) > 0.05) {
-      this.playerPos.z += this.velZ * dt;
-      this.playerPos.x += this.velX * dt;
-      this.velZ *= Math.exp(-4.2 * dt);
-      this.velX *= Math.exp(-4.2 * dt);
-    } else {
-      this.velZ = 0;
-      this.velX = 0;
+    const sliding=Math.abs(this.velZ)>.05 || Math.abs(this.velX)>.05;
+    let pushX=0, pushZ=0;
+    if(sliding){
+      const decay=Math.exp(-4.2*dt);
+      const impulse=(1-decay)/4.2;
+      pushZ=this.velZ*impulse;
+      pushX=this.velX*impulse;
+      this.playerPos.z += pushZ;
+      this.playerPos.x += pushX;
+      this.velZ*=decay;
+      this.velX*=decay;
+    }else{
+      this.velZ=this.velX=0;
     }
 
     this.playerPos.x = THREE.MathUtils.clamp(this.playerPos.x, -5.85, 5.85);
@@ -1923,22 +1950,17 @@ export class WorkhouseWorld {
     }
     this.playerPos.x=THREE.MathUtils.clamp(this.playerPos.x,-5.85,5.85);
     this.playerPos.z=THREE.MathUtils.clamp(this.playerPos.z,-12.6,60.5);
+    skirtPost(this.playerPos,wish,travel);
+    this.retractRails(this.playerPos,dt);
     this.playerPos.y = this.currentEyeHeight;
 
-    if (moving) {
-      const bobRate = inputState.sprint ? 12.5 : 9.5;
-      const prevSin = Math.sin(this.walkBobPhase);
-      this.walkBobPhase += dt * bobRate;
-      const curSin = Math.sin(this.walkBobPhase);
-      if (prevSin < 0 && curSin >= 0) {
-        const onCarpet = this.cloutPassMode && Math.abs(this.playerPos.x) < 1.38;
-        this.audio.playFootstep({
-          sprint: Boolean(inputState.sprint),
-          crouch: isCrouching,
-          vipCarpet: onCarpet
-        });
-      }
-    }
+    // Resolve walking against the actual displacement, excluding the
+    // uncommanded part of a knockback. Bracing ends before the tail
+    // of the impulse so input can resume while it decays.
+    const bracing=sliding && Math.hypot(this.velX,this.velZ)>3;
+    this.stride.resolve(this,dt,startX+pushX,startZ+pushZ,wish,travel,bracing,isCrouching);
+    const {moving,phase,gait}=this.stride;
+    this.walkBobPhase=phase*Math.PI*2;
 
     this.audio.updateSpatialAmbience(this.distanceToCounter(), this.sweepersActive);
 
@@ -1949,7 +1971,7 @@ export class WorkhouseWorld {
 
     this.camera.position.set(
       this.playerPos.x + sx,
-      this.playerPos.y + Math.sin(this.walkBobPhase) * (moving ? 0.042 : 0.007) + sy,
+      this.playerPos.y + (this.reducedMotion ? 0 : Math.sin(this.walkBobPhase*2)*.022*gait) + sy,
       this.playerPos.z
     );
     this.camera.rotation.order = 'YXZ';
@@ -1984,7 +2006,7 @@ export class WorkhouseWorld {
     this.bowlRig.position.set(0,THREE.MathUtils.lerp(restY,-.211,pleaEase)+bob,
       THREE.MathUtils.lerp(-depth,-.8,pleaEase));
     // The wrists counter-rotate on each step and steady as the bowl lifts.
-    const wrist = moving ? .034*Math.sin(.5*this.walkBobPhase) : .013*Math.sin(timeSec*1.78);
+    const wrist = moving ? .034*Math.sin(this.walkBobPhase) : .013*Math.sin(timeSec*1.78);
     this.bowlRig.rotation.z = this.reducedMotion ? 0 : (1-pleaEase)*wrist;
     this.bowlRig.rotation.x = 0.29 - pleaEase * 0.08;
     this.bowlFill.position.set(-.24, .28, .22).multiplyScalar(this.bowlRig.scale.x)
@@ -2019,6 +2041,7 @@ export class WorkhouseWorld {
     this.driveLocks(dt, restored);
     this.tickMeters?.(focus,this.pulse.value,restored,this.reducedMotion);
     for (const sh of this.modelShrines) {
+      sh.label.opacity=THREE.MathUtils.damp(sh.label.opacity,shot?0:1,12,dt);
       sh.label.map = restored ? sh.restored : sh.locked;
       sh.coreGroup.position.y = sh.baseY + Math.sin(timeSec * 2.1 + sh.phase) * 0.055;
       for (const orb of sh.orbiters) {
@@ -2296,9 +2319,13 @@ export class WorkhouseWorld {
       if (o.group.visible) {
         if(o.skin) {
           const full=this.quality.mode==='high' ? 14 : this.mobile || this.quality.mode==='low' ? 5 : 9;
-          const edge=full+(o.skin.geometry===this.assets.nearBody ? .65 : 0);
-          o.skin.geometry=d2>edge*edge ? this.assets.farBody : this.assets.nearBody;
+          if(o.detail){
+            const {near,far}=o.detail;
+            const edge=full+(o.skin.geometry===near ? .65 : 0);
+            o.skin.geometry=d2>edge*edge ? far : near;
+          }
           o.skin.castShadow=d2<18*18;
+          if(o.rig?.equipment)o.rig.equipment.visible=d2<(this.mobile?13*13:23*23);
         }
         // Send a wave of raised petitions from the counter to the rear.
         const delay = this.reducedMotion ? 0 : (o.pos.z+15)*.035;
@@ -2335,6 +2362,7 @@ export class WorkhouseWorld {
     callbacks?.onNearbyOrphan?.(closestOrphan, closestOrphanObj);
 
     this.archiveLights(timeSec);
+    this.thirdPerson.frame(this,dt,timeSec);
     this.hatch.frame(dt,moving);
     this.moveSun(this.camera.position.z);
     this.composer.render();

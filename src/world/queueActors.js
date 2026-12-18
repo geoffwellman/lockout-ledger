@@ -235,6 +235,17 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
     default: // Archivist rattles the slip in both hands.
       raise+=.24*twitch; fold+=.25*pulse; scan=.24*check; nod-=.2*pulse;
   }
+  if(rig.profile){
+    bend=.55*bend+rig.profile.lean;
+    switch(rig.profile.prop){
+      case 'bowl': nod+=.22*read; bend+=.14*ask; raise=.68*ask+.18*read; break;
+      case 'receipt': nod-=.24*read; raise=.18*ask+.28*read+.14*twitch; break;
+      case 'laptop': lean+=.09*sway; nod+=.1*Math.sin(clock*5); raise=.12*ask; break;
+      case 'drives': bend+=.13*read; raise=.22*ask; lean*=.53; break;
+      case 'warrant': lean*=.18; nod*=.38; raise=.54*greet; break;
+      case 'slate': nod+=.32*read; raise=.57*read+.28*ask; break;
+    }
+  }
   const rhythm = Math.sin(beat*.5);
   const pitch = energy*T.MathUtils.lerp(bend+.052*sway+.13*greet,.12*groove,mix)-.26*startled+.19*slump;
   const twist = turn*.46 + energy*T.MathUtils.lerp(.21*Math.sin(clock*1.82),.53*rhythm,mix);
@@ -245,7 +256,10 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   const glance = variant===3 ? .36*ask*Math.sin(clock*10) : .27*Math.sin(clock*2);
   const yaw = turn*.54 + energy*(glance*(1-listen)-.4*mix*rhythm) - .54*turn*aside + .34*side*aside + scan
     + gaze*idle*(1-aside)*(1-pulse);
-  const headPitch = energy*((nod+.18*blink)*(1-listen*.75)-listen*.14+mix*.23*groove)+.41*startled+.16*slump+.076*aside*Math.sin(13*time);
+  // The clerk's bind pose already looks up at the counter. Bring his
+  // visor down to meet a visitor, then let him look back up at the board.
+  const chin=rig.profile?.chin??0;
+  const headPitch = chin*(.62+.38*listen)+energy*((nod+.18*blink)*(1-listen*.75)-listen*.14+mix*.23*groove)+.41*startled+.16*slump+.076*aside*Math.sin(13*time);
   pose('NeckTwist01',headPitch*.33,yaw*.35);
   pose('Head',headPitch*.67,yaw*.65,-tilt*.57+.08*energy*sway);
 
@@ -254,6 +268,10 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   const salute = actor.support * (reduced ? 1 : 1.12+.14*Math.sin(time*6));
   const lift = salute + (1-actor.support)*energy*T.MathUtils.lerp(raise+.14*listen+.2*greet+.09*sway,.42+.41*rhythm,mix)+.47*startled-.19*slump;
   const elbow = energy*T.MathUtils.lerp(fold,.16+.23*groove,mix)+.27*startled;
+  if(rig.present){
+    rig.present(clamp(lift+.14*elbow,-.16,1.19),pitch,ask*energy,read*energy,twitch,greet,sway*energy);
+    return;
+  }
   if(rig.carry){
     rig.carry(clamp(lift+.36*elbow,-.13,1.16),-pitch*.75);
     return;

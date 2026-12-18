@@ -1,0 +1,22 @@
+<!doctype html><html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Revoked · Movement study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10151c;color:#edefef;font:14px system-ui}
+canvas{display:block;position:fixed;inset:0;z-index:-1}
+header{position:fixed;left:4vw;top:4vh;pointer-events:none}
+small{font:600 11px monospace;text-transform:uppercase;letter-spacing:2px;color:#83e9f2}
+h1{font-size:clamp(22px,3vw,50px);letter-spacing:-.05em;margin:4px 0 0}
+nav{position:fixed;bottom:3vh;display:flex;justify-content:center;gap:6px;width:100%;flex-wrap:wrap}
+button{border:1px solid #465465;color:#dfebf3;background:#151c26;padding:10px 14px;border-radius:4px;font:inherit;cursor:pointer}
+button[aria-pressed=true],button:hover{background:#bdeef0;color:#10151c}
+@media(max-width:740px){
+ header{top:2vh}header p{display:none}
+ nav{bottom:1vh;gap:4px;padding:0 6px}
+ button{padding:7px 9px;font-size:12px}
+}
+</style><header><small>403 / Movement study</small><h1>The Revoked</h1>
+<p>Drag to orbit · Scroll to zoom</p></header>
+<nav><button aria-pressed="true">Idle</button><button>Walk</button><button>Run</button><button>Crouch</button>
+<button>Turn</button><button>Pause</button><button>Source pose</button><button>Offer bowl</button><button>Play reel</button><button>Denied</button><button>Evidence</button><button>Restored</button></nav>
+<script type="module" src="/scripts/revoked-viewer.js"></script></html>
