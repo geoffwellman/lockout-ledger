@@ -30,7 +30,8 @@ import { addHallLights } from './hallLights.js';
 import { animateOverseer } from './overseerMotion.js';
 import { captureSkeletonRig } from './characterRig.js';
 import { bindDeveloper, animateDeveloper } from './queueActors.js';
-import { CRATE_COOLDOWN, buildModelLocks, buildLoudspeaker, buildEmitters, buildGramophone, buildCrate, buildPostalEngine, createAppealClock } from './clockwork.js';
+import { CRATE_COOLDOWN, buildModelLocks, buildLoudspeaker, buildEmitters, buildGramophone, buildCrate, createAppealClock } from './clockwork.js';
+import { postalEngine } from './pneumatic.js';
 import { Verdict } from './verdict.js';
 import { DenialPress } from './denialPress.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -186,6 +187,7 @@ export class WorkhouseWorld {
     this.cloutPodiums = [];
     this.dmTube = null;
     this.dmCapsuleAnim = -1;
+    this.dmReplyAnim = -1;
     this.dmPressure = null;
     this.danceBeat = null;
     this.readingReply = false;
@@ -230,7 +232,7 @@ export class WorkhouseWorld {
     this.receipt = new ReceiptFlight(this.coronaTexture);
     this.scene.add(this.receipt);
     this.buildToSSweeperGates();
-    this.buildDevRelDmTube();
+    this.dmTube = postalEngine(this);
     this.buildViralCloutPodiums();
     this.buildEasterEggStations();
     this.buildAtmosphereParticles();
@@ -1940,12 +1942,6 @@ export class WorkhouseWorld {
       if (wish.lengthSq() || this.isAtCounter()) this.approachCounter = false;
       else wish.set(-this.playerPos.x,0,-11.25-this.playerPos.z);
     }
-    if (this.dmPressure != null && !this.reducedMotion) {
-      const target = Math.atan2(this.playerPos.x-this.dmTube.pos.x,this.playerPos.z-this.dmTube.pos.z);
-      const delta = target-this.yaw;
-      this.yaw += Math.atan2(Math.sin(delta),Math.cos(delta)) * (1-Math.exp(-6*dt));
-      this.pitch = THREE.MathUtils.damp(this.pitch,0,6,dt);
-    }
     // Give the reveal a short look-down, leaving movement and reduced motion alone.
     if (this.thirdPartyCooldown > CRATE_COOLDOWN-.6 && !this.reducedMotion && !wish.lengthSq() && !shot) {
       const dx=this.playerPos.x-this.thirdPartyCrate.pos.x;
@@ -1960,14 +1956,14 @@ export class WorkhouseWorld {
       this.yaw += Math.atan2(Math.sin(offset),Math.cos(offset)) * (1-Math.exp(-8*dt));
       this.pitch = THREE.MathUtils.damp(this.pitch, .12, 8, dt);
     }
-    if (!this.cinematic && wish.lengthSq() > 0.001 && this.fakeoutTimer < 0) {
+    if (!this.cinematic && !this.usingPost && wish.lengthSq() > 0.001 && this.fakeoutTimer < 0) {
       wish.normalize();
       travel=this.stride.drive(wish,dt,inputState.sprint,isCrouching,this.chaseReceipt);
       this.playerPos.x += wish.x*travel;
       this.playerPos.z += wish.z*travel;
     }
 
-    const sliding=Math.abs(this.velZ)>.05 || Math.abs(this.velX)>.05;
+    const sliding=!this.usingPost && (Math.abs(this.velZ)>.05 || Math.abs(this.velX)>.05);
     let pushX=0, pushZ=0;
     if(sliding){
       const decay=Math.exp(-4.2*dt);
@@ -2251,8 +2247,8 @@ export class WorkhouseWorld {
       for (const sw of this.sweepers) {
         // Knockback crosses the nearest gate while the ticket is still in
         // flight. Reveal its beam and warning only when control returns.
-        sw.group.visible = !this.cinematic;
-        if (this.cinematic) continue;
+        sw.group.visible = !this.cinematic && !this.usingPost;
+        if (!sw.group.visible) continue;
         const curX = sw.isHigh ? Math.sin(timeSec * sw.speed) * 1.1 : Math.sin(timeSec * sw.speed + sw.phase) * 2.45;
         const curZ = sw.baseZ + Math.cos(timeSec * 0.75 + sw.phase) * 1.25;
         sw.group.position.x = curX;
@@ -2290,9 +2286,7 @@ export class WorkhouseWorld {
         if (this.dmCapsuleAnim >= 1.8) this.dmCapsuleAnim = -1;
       }
       this.updatePost(dt);
-      this.dmTube.animate(timeSec, this.dmPressure, this.dmCapsuleAnim);
-      const pulse = 1 + Math.sin(timeSec * 4.2) * 0.055;
-      this.dmTube.floorRing.scale.set(pulse, pulse, 1);
+      this.dmTube.animate(timeSec, this.dmPressure, this.dmCapsuleAnim, this.dmReplyAnim);
     }
 
     for (const pod of this.cloutPodiums) {
@@ -2488,6 +2482,7 @@ export class WorkhouseWorld {
 
     this.archiveLights(timeSec);
     this.thirdPerson.frame(this,dt,timeSec,closestOrphanObj?.pos);
+    if (this.usingPost) this.dmTube.frame(this.camera, this.dmCapsuleAnim);
     // A crossed gate can sit between the shoulder camera and the player.
     // Leave its floor stripe and posts visible when the beam would obscure them.
     if (this.sweepersActive && !this.cinematic) {
@@ -2507,67 +2502,8 @@ export class WorkhouseWorld {
     this.hatch.afterRender();
   }
 
-  buildDevRelDmTube() {
-    const g = new THREE.Group();
-    const pos = new THREE.Vector3(6.85, 0, -11.5);
-    g.position.copy(pos);
-
-    g.rotation.y = -Math.PI/2;
-    const orbMat = new THREE.MeshStandardMaterial({
-      color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.5
-    });
-    const animate = buildPostalEngine(g,orbMat,this);
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x88eedd, transparent: true, opacity: .16,
-      roughness: .12, metalness: .13, depthWrite: false
-    });
-
-    // Tall Glass Pneumatic Tube shooting up through cathedral rafters
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 10.6, 20, 1, true), glassMat);
-    tube.position.y = 6.75;
-    g.add(tube);
-
-    const light = new THREE.PointLight(0x10b981, 14, 12, 1.4);
-    light.position.set(.5, 2.2, .88);
-    g.add(light);
-
-    // Glowing Emerald Floor Interaction Ring
-    const floorRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.95, 1.22, 32),
-      new THREE.MeshBasicMaterial({
-        color: 0x34d399,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.72,
-        depthWrite: false
-      })
-    );
-    floorRing.rotation.x = -Math.PI / 2;
-    floorRing.position.set(0, .035, 1.2);
-    g.add(floorRing);
-
-    const statusSprite = this.makeModelPlaqueSprite(
-      'DEVREL PNEUMATIC POST',
-      'DM AN ENGINEER  /  HIT GREEN FOR A REPLY',
-      '#10b981'
-    );
-    statusSprite.position.set(0, 3.17, .42);
-    statusSprite.scale.set(2.95, 0.78, 1);
-    g.add(statusSprite);
-
-    this.scene.add(g);
-    this.dmTube = { group: g, pos, animate, orbMat, light, floorRing, statusSprite };
-  }
-
   setDmTubeStatus(title, sub, hex = '#10b981') {
-    if (!this.dmTube) return;
-    this.dmTube.statusSprite.material.map?.dispose();
-    this.dmTube.statusSprite.material.map = this.makeModelPlaqueTexture(title, sub, hex);
-    this.dmTube.statusSprite.material.needsUpdate = true;
-    const c = new THREE.Color(hex);
-    this.dmTube.orbMat.color.copy(c);
-    this.dmTube.orbMat.emissive.copy(c);
-    this.dmTube.light.color.copy(c);
+    this.dmTube.status(title, sub, hex);
   }
 
   fireDmCapsule() {
