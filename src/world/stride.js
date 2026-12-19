@@ -26,8 +26,10 @@ export class Stride {
   drive(wish,dt,sprint,duck,chase){
     const target=chase ? 8.4 : duck ? 1.6 : sprint ? 6.4 : 3.55;
     const facing=wish.x*this.dx+wish.z*this.dz;
-    if(facing<0)this.speed*=1+Math.max(-1,facing)*.85;
-    this.speed=chase ? target : damp(this.speed,target,this.speed>target?22:17,dt);
+    // Scrub speed on a hard cut without delaying steering or carrying
+    // momentum through a reversal. The first step then loads the new leg.
+    if(this.moving && !chase)this.speed*=.16+.84*clamp((facing+.8)/1.8,0,1);
+    this.speed=chase ? target : damp(this.speed,target,this.speed>target?22:sprint?10:15,dt);
     return Math.min(target,this.speed)*dt;
   }
 

@@ -17,6 +17,8 @@ export class ThirdPerson {
     this.strafe=0;
     this.forward=1;
     this.lag=0;
+    this.lateralLag=0;
+    this.dip=0;
     this.catchAge=2;
     this.turn=0;
     this.tail=0;
@@ -126,7 +128,12 @@ export class ThirdPerson {
     const forwardSpeed=-stride.dx*Math.sin(world.yaw)-stride.dz*Math.cos(world.yaw);
     this.lag=damp(this.lag,world.reducedMotion||offering?0:gait*(.12+.22*run)*forwardSpeed,7,dt);
     const range=(portrait?3.65:3.12)+this.lag;
-    const offset=portrait ? .29 : Math.min(.88,camera.aspect*.55);
+    const lateral=stride.dx*Math.cos(world.yaw)-stride.dz*Math.sin(world.yaw);
+    const weight=world.reducedMotion||offering||celebrating ? 0 : 1;
+    this.lateralLag=damp(this.lateralLag,weight*gait*lateral*(.11+.08*run),8,dt);
+    const shock=1.15-world.sweeperCooldown;
+    this.dip=damp(this.dip,weight*(stride.plant*.055+.125*(1-smoothstep(shock,.06,.34))),16,dt);
+    const offset=(portrait ? .29 : Math.min(.88,camera.aspect*.55))-this.lateralLag;
     const aim=Math.atan2(p.x,p.z+17.4);
     const arc=world.reducedMotion?0:smoothstep(plea,0,1.37);
     const aimDelta=aim-world.yaw;
@@ -143,7 +150,7 @@ export class ThirdPerson {
     const boom=this.boom;
     camera.rotation.y=yaw;
     camera.rotation.x=pitch;
-    camera.position.set(p.x+bx*boom,Math.max(.52,1.27-.38*duck+.3*(1-boom)-Math.sin(pitch)*range*boom),p.z+bz*boom);
+    camera.position.set(p.x+bx*boom,Math.max(.52,1.27-this.dip-.38*duck+.3*(1-boom)-Math.sin(pitch)*range*boom),p.z+bz*boom);
     world.bowlRig.visible=false;
     world.bowlFill.intensity=0;
 
@@ -196,7 +203,7 @@ export class ThirdPerson {
     if(this.delivery>.48)files=0;
     const counter=(1-smoothstep(p.z,-10,-4))*smoothstep(Math.cos(this.yaw-aim-Math.PI),.25,.91);
     const catchGrip=1-smoothstep(this.catchAge,.15,.78);
-    this.pose({phase,gait,run,duck,pitch,time,reduced:world.reducedMotion,turn:this.turn,
+    this.pose({grounded:moving,phase,gait,run,duck,pitch,time,reduced:world.reducedMotion,turn:this.turn,
       forward:this.forward,strafe:this.strafe,catchGrip,
       handover:this.delivery!=null ? smoothstep(this.delivery,0,.48)*(1-smoothstep(this.delivery,.58,.98))
         : offering && files ? smoothstep(plea,.03,.32)*(1-smoothstep(plea,.38,.68)) : 0,

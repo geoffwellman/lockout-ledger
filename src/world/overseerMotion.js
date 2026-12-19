@@ -46,6 +46,7 @@ export function animateOverseer(world, dt, time, focus) {
   const scan = smoothstep(distance,13,27) * Math.sin(time*.94) * quiet;
   const target = clamp(Math.atan2(playerPos.x,distance),-.64,.64) + .3*scan;
   // Look away while the clerk types. Turn back as the decision lands.
+  const sight=clamp(Math.atan2(playerPos.x,distance),-.64,.64);
   const gazeTarget = target*(1-rig.hush) - .28*rig.hush + .51*check;
   rig.look = damp(rig.look ?? 0, gazeTarget, 3, dt);
   rig.turn = damp(rig.turn ?? 0, gazeTarget*.4, 2.8, dt);
@@ -90,10 +91,16 @@ export function animateOverseer(world, dt, time, focus) {
     }
     pose(side+'HandThumb1',-.26*force,sign*.15*force,-sign*.34*force);
   }
-  const lock=clamp(2.6*(gazeTarget-rig.look)-.58*reach+.34*check,-1,1);
+  // Track across the glass even once the skull has caught up. Look
+  // from the form to the petitioner for one last, terribly polite pause.
+  const stare=smoothstep(t,-.83,-.49)*(1-smoothstep(t,-.33,-.12));
+  const lock=clamp(1.12*sight+2.6*(gazeTarget-rig.look)-.58*reach+.34*check+.57*stare,-1,1);
+  const iris=1-.54*inspect-.27*check+.42*stare;
+  world.pupil.scale.setScalar(reducedMotion?1:iris);
+  world.eyeGlow.material.opacity=.69+.25*stare+.06*strike;
   const eye=world.scanner;
   eye.position.x=damp(eye.position.x,reducedMotion?0:.168*lock,21,dt);
-  eye.scale.x=1+.83*inspect+1.25*strike;
+  eye.scale.x=1+.18*inspect+.12*strike;
   world.eyeGlow.position.x=eye.position.x;
   world.visorSlit.scale.y = 1-.65*inspect-.34*check+.86*world.visorFlash;
   world.eyeGlow.visible = !world.cloutPassMode && !world.humanOverride;

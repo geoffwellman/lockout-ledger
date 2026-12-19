@@ -2,7 +2,7 @@ import * as T from 'three';
 
 const {smoothstep,lerp}=T.MathUtils;
 const colors={
-  denied:0xff4926, restored:0x32ffc2, collective:0x68ebff
+  walkout:0xfca742, denied:0xff4926, restored:0x32ffc2, collective:0x68ebff
 };
 
 // A single prewarmed draw for hot filings at the die and loose appeals in the
@@ -37,7 +37,11 @@ export class Verdict {
     this.march=-1;
     this.duration=this.world.reducedMotion ? 1.45 : kind==='collective' ? 9.55 : kind==='restored' ? 6.95 : 3.94;
     this.tint.setHex(colors[kind]);
-    if(kind!=='denied') {
+    if(kind==='walkout'){
+      this.duration=this.world.reducedMotion ? 1.45 : 7.25;
+      this.world.rallyTime=0;
+      this.world.audio.playDenialOrgan(.7);
+    }else if(kind!=='denied') {
       const {press}=this.world;
       if(press.ticket)press.ticket.visible=false;
       if(!this.world.reducedMotion)this.returnModels(0,kind==='collective');
@@ -50,13 +54,15 @@ export class Verdict {
     this.elapsed+=dt;
     if(!this.world.reducedMotion && this.kind!=='denied'){
       const union=this.kind==='collective';
-      const cut=union?6.3:3.7;
+      const walkout=this.kind==='walkout';
+      const cut=union?6.3:walkout?4:3.7;
+      if(walkout)this.march=this.elapsed;
       if(union)this.march=this.elapsed-3.34;
       if(this.elapsed>=cut && this.escape<0)this.world.audio.playIronDoorUnbolt();
       this.escape=this.elapsed-cut;
     }
     if(this.elapsed<this.duration)return;
-    if(this.kind!=='denied'&&!this.world.reducedMotion){
+    if(this.kind!=='denied'&&this.kind!=='walkout'&&!this.world.reducedMotion){
       this.returnModels(this.duration,this.kind==='collective');
     }
     this.kind=null;
@@ -78,6 +84,10 @@ export class Verdict {
     const denied=kind==='denied', collective=kind==='collective';
     // The hand press owns its filings. Only the separate ending needs these.
     this.debris.visible=!!kind && !reducedMotion && t<(denied ? .78 : collective ? 3.35 : 2.5);
+    if(kind==='walkout'){
+      this.debris.visible=false;
+      return 0;
+    }
     if(!kind)return 0;
     if(!denied&&press.ticket)press.ticket.visible=false;
     if(reducedMotion)return 0;

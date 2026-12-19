@@ -1,6 +1,7 @@
 import { reportByline, reportPlatform } from './reportSource.js';
 import { gramophone } from './audio/gramophone.js';
 import { burnTime, appealAt } from './world/receiptFlight.js';
+import { playerRecord } from './playerRecord.js';
 import { queueLine } from './world/queueLines.js';
 import { engineerReply, Petition, replyText, reviewVerdict } from './appeal.js';
 import { createSideQuest } from './side/controller.js';
@@ -606,6 +607,8 @@ async function boot() {
   updateCorpusBadges(totalCorpusCount);
 
   const world = new WorkhouseWorld(canvas, assets, audio);
+  const career = playerRecord(world);
+  let cleanRun=true;
   // Reserve the actual control row, including wrapped text and safe-area insets.
   const controls=document.getElementById('bottom-controls');
   const measureControls=()=>{
@@ -768,9 +771,15 @@ async function boot() {
       clause:'Case dismissed. You defeated the Terms of Service.'
     };
     secrets.add(key);
+    career.award(key);
     document.getElementById('secret-count').textContent = String(secrets.size);
     document.getElementById('secret-' + key).textContent = found[key];
   }
+  for(const key of ['gramophone','crate','clause'])if(career.has(key)){
+    secrets.add(key);
+    document.getElementById('secret-'+key).textContent='✓ '+({gramophone:'Gramophone',crate:'Contraband crate',clause:'Terms of Service'})[key];
+  }
+  document.getElementById('secret-count').textContent=String(secrets.size);
   let denials = 0;
   function recordDenial() {
     denials++;
@@ -997,6 +1006,7 @@ async function boot() {
 
   function restoreAfterReview() {
     const collective = petition.stage === 'filed';
+    career.award(collective?'union':'human');
     humanOverrideWon = true;
     world.collectingSignatures = false;
     exhibit.hidden = true;
@@ -1025,6 +1035,26 @@ async function boot() {
 
     world.verdict.start(collective ? 'collective' : 'restored', showFinalDossier);
   }
+
+  // The walkout is a replayable ending. Return to the same petition,
+  // including its evidence, without pretending anyone granted access.
+  const walkout=document.getElementById('walkout');
+  walkout.addEventListener('click',()=>{
+    if(secrets.size!==3 || !started || world.cinematic || questActive || pleaBusy || dmBusy)return;
+    clearMovement();
+    quietQueue();
+    record.stop();
+    dossierDialog.close();
+    stampBanner.classList.remove('visible');
+    world.verdict.start('walkout',()=>{
+      career.award('walkout');
+      showFinalDossier();
+      const epilogue=document.getElementById('walkout-ending');
+      epilogue.hidden=false;
+      epilogue.scrollIntoView({block:'nearest'});
+    });
+  });
+  dossierDialog.addEventListener('close',()=>document.getElementById('walkout-ending').hidden=true);
 
   function showFinalDossier() {
     if (document.pointerLockElement) document.exitPointerLock();
@@ -1757,6 +1787,7 @@ async function boot() {
       pleaBusy = true;
       audio.playVoice('plea_act3', { bus: 'player' });
       clearMovement();
+      if(cleanRun)career.award('clean');
       world.submitEvidence(instantForTest ? .08 : 2.1, () => {
         audio.playLadleFakeout();
         audio.playVoice('overseer_act3_tease', { bus: 'overseer' });
@@ -2220,7 +2251,8 @@ async function boot() {
       incognito.focus({preventScroll:true});
       updatePleaButtonUI();
     }, () => {
-      if (!quest.run.rewarded) recordSecret('clause');
+      recordSecret('clause');
+      if (quest.run.voidEnding) career.award('void');
       if (!quest.run.rewarded && !humanOverrideWon) {
         freeReply = true;
         if (dmCaseOpen) updateDmCase();
@@ -2230,7 +2262,7 @@ async function boot() {
       const score = quest.run.health;
       const post = quest.run.grade + '! I beat the Terms of Service in Antigravity 403 with ' +
         score + ' appeal' + (score === 1 ? '' : 's') + ' left and ' + quest.run.perfects +
-        '/3 payments stamped. Can you clear the basement without getting spotted? Built by @geoffwellman';
+        '/3 payments stamped. '+quest.run.returns+' scrolls returned. Can you clear the basement without getting spotted? Built by @geoffwellman';
       document.getElementById('quest-share').href = 'https://x.com/intent/tweet?text='+encodeURIComponent(post)+'&url='+encodeURIComponent(location.origin);
     });
     if (skipScan && quest.run.steps < 8) {
@@ -2241,6 +2273,7 @@ async function boot() {
     stampBanner.classList.remove('visible');
     record.stop();
     questActive = true;
+    quest.run.best=career.best;
     quest.enter();
   }
   incognito.addEventListener('click', startQuest);
@@ -2375,6 +2408,8 @@ async function boot() {
       onShardCollected: (shard, outcome) => {
         turnTarget = null;
         collectedShards++;
+        if(outcome==='perfect')career.award('catch');
+        if(collectedShards===3)career.award('proof');
         shardCountEl.textContent = String(collectedShards);
         const row = document.getElementById(`shard-item-${shard.id}`);
         if (row) {
@@ -2406,6 +2441,7 @@ async function boot() {
         updatePleaButtonUI();
       },
       onSweeperHit: (high) => {
+        cleanRun=false;
         recordDenial();
         waitHours += 12;
         let cloutNote = '12 hours added to your wait.';

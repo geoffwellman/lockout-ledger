@@ -118,6 +118,11 @@ export function queueLine(variant, signing, greeting=false) {
 // Existing studio takes, paired by meaning. Start on either side of the
 // aisle, but let the line with the setup go first.
 const exchanges=[
+  [[0,1],[5,3]], // Tomorrow’s invoice / another charge
+  [[1,2],[3,0]], // Hold music / ticket about a ticket
+  [[4,1],[2,1]], // Bowl updated / put the semicolon back
+  [[1,1],[2,2]], // Sleeping in parallel / clearing the cache
+  [[0,3],[2,3]], // Billed per blink / rate limit hunts by sound
   [[0,0],[5,3]], // The billing cycle / another month on the card
   [[4,3],[3,1]], // The front of the queue / Earth rotated
   [[1,0],[3,1]], // You saw it, right? / No, Earth rotated
@@ -127,8 +132,11 @@ const exchanges=[
 ];
 export function exchange(a,b){
   const va=a.voice??a.variant,vb=b.voice??b.variant;
-  for(const [[first,i],[last,j]] of exchanges){
-    if(!(first===va && last===vb || first===vb && last===va))continue;
+  const matches=exchanges.filter(([[v],[w]])=>(v===va && w===vb)||(v===vb && w===va));
+  if(matches.length){
+    const index=a.exchangeIndex??Math.round((a.phase??0)/1.7);
+    a.exchangeIndex=b.exchangeIndex=index+1;
+    const [[first,i],[last,j]]=matches[index%matches.length];
     const take=(voice,index)=>({role:scripts[voice].role,line:scripts[voice].lines[index],
       clip:queueClipId(voice,index),offset:0,duration:0});
     return {first:first===va?a:b,second:first===va?b:a,opening:take(first,i),reply:take(last,j)};

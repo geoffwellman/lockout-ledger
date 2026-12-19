@@ -149,6 +149,16 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   const panic=energy*gesture(heard,.08,.46,1.58)*(sentry?.26:1);
   const collapse=rig.profile?.prop==='bowl'&&!actor.rally ? energy*gesture(heard,.36,.92,3.04) : 0;
   const shuffle=actor.shuffle??0;
+  // Pairs face each other before the first line. The listener waits for a
+  // gap, then leans in. Yield to the player, the verdict and the march.
+  const pairClock=(time+(actor.row??0)*2.17+240)%13;
+  const retort=baseYaw<0;
+  const chatting=!actor.isVip && !actor.rally && actor.march==null && !sentry;
+  const chat=chatting ? gesture(pairClock,.1,1.15,5.5)*(1-actor.attention)*(1-slump) : 0;
+  const talk=chat*gesture(pairClock,...(retort?[2.1,2.8,4.85]:[.25,1.35,2.58]));
+  const engaged=Math.max(chat,smoothstep(speaking,0,.35),smoothstep(actor.listening??0,0,.3));
+  const facePair=actor.facePair=damp(actor.facePair??0,engaged*energy,6,dt);
+  const cheer=actor.cheer??0;
   const startled = energy*flinch;
   const beat = (danceBeat ?? 0)*Math.PI + .23*Math.sin(phase);
   const groove = Math.sin(beat);
@@ -175,7 +185,11 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   const march=actor.march;
   const marching=march!=null && actor.group.position.z> -15.49;
   const stance = actor.isVip||marching ? 0 : .102*Math.sin(phase*2.13);
-  const reach = marching ? .52 : (sentry?.13:1)*(actor.isVip ? .095 : .24+.09*Math.cos(phase*2.47))*scale*energy;
+  // An impatient pair takes two short steps into the aisle, then backs
+  // up in reverse order. The skinned boots and shade share the offset.
+  const pace=actor.pace=damp(actor.pace??0,chatting&&!reduced&&!actor.signed&&distance>2.7&&
+    (variant===1||variant===2)&&danceBeat==null&&!speaking&&!slump?1:0,5,dt);
+  const reach = marching ? .52 : (sentry?.13:1)*(actor.isVip ? .095 : .24+.09*Math.cos(phase*2.47)+.27*pace)*scale*energy;
   const gait=marching ? Math.cos(march*9.7+phase) : 0;
   const left = marching ? .5+.5*gait : smoothstep(t,.06,.55)-smoothstep(t,4.61,5.14);
   const right = marching ? .5-.5*gait : smoothstep(t,.52,1.02)-smoothstep(t,4.16,4.68);
@@ -184,6 +198,7 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   const crouch = variant===2 ? .046 : 0;
   const dip = scale*((marching ? .048 : 0)+.32*collapse+.046*panic+.026*shuffle+.006+stance*stance+crouch+bounce+energy*(.04*lead+.015*(1+sway)+.115*flinch+.096*mix*(.5+.5*groove)));
   bodyPivot.position.set(0,-dip,stride);
+  bodyPivot.rotation.y=(Math.sign(baseYaw)*Math.PI*.5-baseYaw)*.53*facePair;
   if(actor.shade)actor.shade.position.z=stride;
   placeFoot(pose,legs[0],reach*left-stride+stance*scale,dip+.092*Math.sin(shuffle*Math.PI)+(marching ? .093*Math.max(0,Math.sin(march*9.7+phase)):0)+.079*energy*scale*Math.sin(left*Math.PI));
   placeFoot(pose,legs[1],reach*right-stride-stance*scale,dip+(marching ? .093*Math.max(0,-Math.sin(march*9.7+phase)):0)+.085*shuffle+scale*(bounce+.079*energy*Math.sin(right*Math.PI)));
@@ -261,9 +276,15 @@ export function animateDeveloper(actor,dt,time,player,impact,danceBeat,reduced) 
   scan+=side*(.45*reply+.28*argue)+.28*reply*Math.sin(time*8);
   bend+=.48*collapse-.27*panic+.14*argue;
   lean+=side*(.16*panic+.12*reply);
+  const attentionAngle=(side*Math.PI*.5-baseYaw)*facePair;
+  scan+=.43*attentionAngle-.24*turn*facePair;
+  nod+=.21*talk*Math.sin(9*time)-.32*cheer;
+  raise+=.36*talk+.86*cheer;
+  bend+=.24*talk-.19*cheer;
+  lean+=side*.1*cheer*Math.sin(time*6+phase);
   const rhythm = Math.sin(beat*.5);
   const pitch = energy*T.MathUtils.lerp(bend+.052*sway+.13*greet,.12*groove,mix)-.26*startled+.19*slump;
-  const twist = turn*.46 + energy*T.MathUtils.lerp(.21*Math.sin(clock*1.82),.53*rhythm,mix);
+  const twist = turn*.46*(1-facePair) + energy*T.MathUtils.lerp(.21*Math.sin(clock*1.82),.53*rhythm,mix);
   const tilt = energy*T.MathUtils.lerp(lean+.07*(left-right),.29*groove,mix);
   pose('Waist',pitch*.38,twist*.35,tilt*.42);
   pose('Spine01',pitch*.4,twist*.4,tilt*.35);

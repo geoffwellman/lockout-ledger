@@ -252,7 +252,10 @@ export function createRing(parent,world) {
   glass.finish();
   return (run,time,reduced)=>{
     const strike=!reduced && run.stage==='strike' ? Math.exp(-6*run.elapsed) : 0;
-    lamp.color.setScalar(reduced ? 1.15 : 1.16+.14*Math.sin(time*2.2)+strike);
+    const counter=run.stage==='rebuttal'||run.stage==='object';
+    lamp.color.setHex(counter?0x72ffec:[0xfff5de,0xff9565,0xff516b,0xffdd82][run.hits])
+      .multiplyScalar(reduced ? 1.15 : 1.16+.14*Math.sin(time*2.2)+strike);
+    metal.emissive.setHex(counter?0x88fffc:[0xfff1cf,0xff915e,0xff4156,0xffdb92][run.hits]);
     metal.emissiveIntensity=.18+.32*strike;
   };
 }

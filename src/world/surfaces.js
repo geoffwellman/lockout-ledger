@@ -97,6 +97,10 @@ export function polishFloor(shader) {
       float runoff=abs(abs(uv.x)-7.21);
       wet=max(wet,.86*(1.-smoothstep(.11,.67,runoff+.13*small)));
       wet=max(wet,.58*(1.-smoothstep(.1,.88,abs(uv.x+.67*sin(uv.y*1.38))+.14*small)));
+      // Water creeps out along the inset rails. Break up the reflection
+      // at the grout and retain the contact underneath the brass.
+      float rail=abs(abs(uv.x)-1.52);
+      wet=max(wet,.78*(1.-smoothstep(.06,.43,rail+small*.085+.16*wave)));
       wet*=1.-shadow;
       roughnessFactor=mix(roughnessFactor,.26,wet);
       diffuseColor.rgb*=mix(1.,.47,wet);
@@ -111,7 +115,7 @@ export function polishFloor(shader) {
       vec3 hit=paving+bounce*((8.33-side*paving.x)/max(.015,abs(bounce.x)));
       float glass=glazing(hit.zy,.18+.14*(1.-wet));
       float fresnel=pow(max(0.,1.-abs(bounce.y)),3.);
-      outgoingLight+=skyRadiance(hit.z,side)*glass*wet*(.095+.55*fresnel);
+      outgoingLight+=skyRadiance(hit.z,side)*glass*wet*(.11+.68*fresnel);
       #include <opaque_fragment>
       // Air pass reads the water film from the unused opaque alpha channel.
       gl_FragColor.a=1.-wet*.75;`);

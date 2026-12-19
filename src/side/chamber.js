@@ -801,7 +801,9 @@ export function createChamber(world) {
     court.add(boxer.root);
   }).catch(error=>console.warn('Using the checkpoint fighter',error));
   const audience=createTribunal(court,world);
-  const ringLights=createRing(court,world);
+  const platform=group(court);
+  platform.scale.set(1.15,1,1.08);
+  const ringLights=createRing(platform,world);
   const fightFx=createFightFx(court,world);
   const projectile=roller(court,1.42,.445,notice);
   const drop=stamp(court,world.finishes.walnut,red);
@@ -833,6 +835,8 @@ export function createChamber(world) {
     const door=stage==='door'||opening;
     const walk=opening && !reduced ? smooth(t,.61,4.49) : 0;
     const reveal=stage==='summon' && !reduced ? smooth(t,.38,1.36) : arena ? 1 : 0;
+    const returning=stage==='rebuttal';
+    const rebound=returning && t>.39 && !reduced ? Math.exp(-7*(t-.39)) : 0;
     const strike=stage==='strike';
     const defeat=strike && hits===3 && !reduced ? smooth(t,.83,1.53) : 0;
     const impact=t-(strike && !reduced ? .18 : 0);
@@ -942,8 +946,8 @@ export function createChamber(world) {
       const slam=attack && !reduced ? smooth(swingTime,.315,.475)*(1-smooth(swingTime,.55,1.19)) : 0;
       const chargePose=rushing && !reduced ? (attack ? smooth(t,fight.windup,run.duration) :
         open || stage==='hit' || stage==='lost' ? 1-smooth(t,0,.31) : 0) : 0;
-      const buck=open && fight.parried && !reduced ? .73*Math.sin(18*t)*Math.exp(-5*t) : recoil*Math.cos(impact*13);
-      const surprise=open ? 1 : recoil;
+      const buck=returning ? rebound : open && fight.parried && !reduced ? .73*Math.sin(18*t)*Math.exp(-5*t) : recoil*Math.cos(impact*13);
+      const surprise=open ? 1 : recoil+rebound;
       const size=Math.max(.001,reveal*(1-defeat));
       const unfurl=reduced ? 1 : .19+.81*reveal;
       boss.root.scale.set(size*(1+.06*slam),size*unfurl*(1-.08*slam-.72*defeat),size);
@@ -1096,7 +1100,14 @@ export function createChamber(world) {
       const {windup}=fight;
       const stamping=fight.move==='stamp';
       projectile.visible=attack && fight.scroll && t>windup-.25;
-      if(projectile.visible){
+      if(returning && t<.39) {
+        const u=t/.39;
+        projectile.visible=true;
+        projectile.scale.setScalar(1-.34*u);
+        projectile.position.set(T.MathUtils.lerp(fight.projectileX,fight.bossX,u),
+          T.MathUtils.lerp(fight.move==='high'?2.34:.57,2.85,u)+(reduced?0:4.1*u*(1-u)),.48);
+        projectile.rotation.set(reduced?0:u*pi*3,.22,0);
+      }else if(projectile.visible){
         const launch=smooth(t,windup-.25,windup);
         projectile.scale.setScalar(reduced ? 1 : launch);
         projectile.position.set(fight.projectileX,fight.move==='high'?2.34:.57,.45);
@@ -1129,6 +1140,11 @@ export function createChamber(world) {
         T.MathUtils.lerp(12.8-1.55*trackZoom-.41*recoil,7.4,close));
       // Swing past the defeated Terms, then punch in on the actual rip.
       const rip=close*smooth(victory,1.1,1.45)*(1-smooth(victory,1.57,2.36));
+      // Start above the gallery, then come down to the fighters' eye line.
+      const entrance=stage==='summon'&&!reduced ? 1-smooth(t,.38,1.38) : 0;
+      camera.position.y+=entrance*3.8;
+      camera.position.z+=entrance*3.3+.42*rebound;
+      camera.position.x-=entrance*4.6;
       camera.position.x+=close*(1.66-2.74*smooth(victory,.78,2.89));
       camera.position.z-=rip*.97;
       camera.lookAt(focus,2.14-.38*close+.21*rip,0);

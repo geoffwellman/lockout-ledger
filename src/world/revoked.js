@@ -127,6 +127,25 @@ export function bindRevoked(world){
       limb.x=limb.s*Math.max(-.099,limb.s*limb.z*strafe);
       limb.z*=forward;
       limb.roll*=forward;
+      // Anchor the stance boot in the hall as the hips rotate over it.
+      // Release before toe-off and abandon the anchor after a camera cut,
+      // collision correction or reversal that would overextend the knee.
+      if (state.grounded && t<contact && !hit && !kneel) {
+        const c=Math.cos(root.rotation.y),s=Math.sin(root.rotation.y);
+        const {x,z}=root.position, hip=limb.s*.14;
+        if (!limb.fixed || t<limb.fixedPhase || time-limb.fixedTime>.1) {
+          limb.fixedX=x+(limb.x+hip)*c+limb.z*s;
+          limb.fixedZ=z-(limb.x+hip)*s+limb.z*c;
+        }
+        const dx=limb.fixedX-x,dz=limb.fixedZ-z;
+        const u=c*dx-s*dz-hip,v=s*dx+c*dz;
+        const lock=(1-smoothstep(Math.hypot(u,v),.34,.45))*(1-smoothstep(t/contact,.73,1));
+        limb.x=lerp(limb.x,limb.s*Math.max(-.099,limb.s*u),lock);
+        limb.z=lerp(limb.z,v,lock);
+        limb.fixed=true;
+        limb.fixedPhase=t;
+        limb.fixedTime=time;
+      } else limb.fixed=false;
       if(world.vipCarpetGroup?.visible){
         const x=limb.x+limb.s*.14, yaw=root.rotation.y;
         const px=root.position.x+x*Math.cos(yaw)+limb.z*Math.sin(yaw);
@@ -138,7 +157,7 @@ export function bindRevoked(world){
       limb.z=lerp(limb.z,limb.s<0 ? -.407 : .375,kneel);
       if(limb.s<0){limb.lift+=.072*kneel;limb.roll+=.72*kneel;}
       limb.z+=limb.s*(.18*hit+plantLeg*.13*plant);
-      if(limb.s*turn<0)limb.lift+=.047*Math.abs(turn)*gait;
+      if(!limb.fixed && limb.s*turn<0)limb.lift+=.047*Math.abs(turn)*gait;
       if(limb.s>0)limb.lift+=.082*hit;
       const maxHeight=.133+limb.lift+Math.sqrt(Math.max(.01,.812**2-limb.z**2-limb.x**2));
       hips.position.y=Math.min(hips.position.y,maxHeight-.002);
@@ -185,6 +204,6 @@ export function bindRevoked(world){
     showFile(files,Math.max(carry,handover),reduced?0:gait*Math.sin(angle*2));
     offer(plea,reduced?0:angleZ);
     skin.apply(state,hips,spine,head,limbs,slump,carry,cheer);
-    cloth(reduced?0:tail,time,Math.max(duck,kneel),hips,spine,reduced?0:turn,reduced);
+    cloth(reduced?0:tail,time,Math.max(duck,kneel),hips,spine,reduced?0:turn,reduced,strafe*gait,plant,hit);
   }};
 }

@@ -1093,6 +1093,17 @@ export class WorkhouseWorld {
     this.scanner=new THREE.Mesh(new THREE.BoxGeometry(.057,.048,.011),
       new THREE.MeshBasicMaterial({color:0xffcaaa,toneMapped:false}));
     this.scanner.position.z=.022;
+    // Recess a hot pinhole in a travelling brass lens, parented to the
+    // same bone as the slit so a head turn cannot pull them apart.
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(.049,.013,6,20),
+      new THREE.MeshStandardMaterial({color:0x966439,roughness:.29,metalness:.78}));
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(.043,16,8),
+      new THREE.MeshBasicMaterial({color:0x510906}));
+    glass.scale.z=.55;
+    this.pupil = new THREE.Mesh(new THREE.CircleGeometry(.025,20),
+      new THREE.MeshBasicMaterial({color:0xffe5a5,toneMapped:false}));
+    this.pupil.position.z=.028;
+    this.scanner.add(bezel,glass,this.pupil);
     this.visorSlit.add(this.scanner);
     const optics = new THREE.Group();
     this.overseerBodyPivot.add(optics);
@@ -2014,8 +2025,10 @@ export class WorkhouseWorld {
 
     this.shakeAmount = Math.max(0, this.shakeAmount - dt * 1.5);
     if (this.reducedMotion) this.shakeAmount = 0;
-    const sx = (Math.random() - 0.5) * this.shakeAmount * 0.25;
-    const sy = (Math.random() - 0.5) * this.shakeAmount * 0.25;
+    // A short vertical kick, then a smaller return stroke. Sample the
+    // press clock so frame drops do not change the direction of impact.
+    const sx = shot ? .032*Math.sin(beat*35)*this.shakeAmount : (Math.random()-.5)*this.shakeAmount*.25;
+    const sy = shot ? -.17*Math.sin(beat*29)*this.shakeAmount : (Math.random()-.5)*this.shakeAmount*.25;
 
     this.camera.position.set(
       this.playerPos.x + sx,
@@ -2359,7 +2372,18 @@ export class WorkhouseWorld {
         o.shuffle=(l-r);
       }
       const march=this.verdict.march;
-      if(!o.isVip && march>=0 && this.verdict.escape<0){
+      if(!o.isVip && this.verdict.kind==='walkout' && march>=0){
+        // First track a column leaving the counter, then cut to the
+        // same formation at the gate. Never move a case's pickup point.
+        const row=Math.round(o.phase/.85/2);
+        const side=Math.sign(o.pos.x);
+        const exit=this.verdict.escape;
+        const elapsed=exit<0?march:exit;
+        o.group.position.set(side*(1.17+.54*(row%2)),0,
+          (exit<0 ? 2.8 : 57.5)-1.9*row+elapsed*2.65);
+        o.group.rotation.y=0;
+        o.march=march;
+      }else if(!o.isVip && march>=0 && this.verdict.escape<0){
         // Stage the moving crowd independently of saved collision positions.
         const t=Math.max(0,march-.011*(o.row+15));
         const lane=1.02+.96*(Math.round(o.phase/.85/2)%2);
@@ -2428,16 +2452,19 @@ export class WorkhouseWorld {
         // Send a wave of raised petitions from the counter to the rear.
         const delay = this.reducedMotion ? 0 : (o.pos.z+15)*.035;
         o.rally = o.march!=null || (this.rallyTime >= delay && this.rallyTime < delay+4.6);
+        const restored=this.verdict.kind==='restored' || this.verdict.kind==='collective';
+        const applause=restored && !o.isVip && this.verdict.elapsed>1.1+delay && o.march==null;
+        o.cheer=THREE.MathUtils.damp(o.cheer??0,applause?1:0,6,dt);
         animateDeveloper(o,dt,timeSec,this.playerPos,this.queueReaction,this.danceBeat,this.reducedMotion);
       }
       const show = visibleCards.includes(o);
       o.placardMat.opacity = THREE.MathUtils.damp(o.placardMat.opacity,show ? .96 : 0,9,dt);
       o.placard.visible = o.placardMat.opacity > .03;
       if (o.glow) {
-        const lit = o.signed || o.rally;
-        o.glow.material.opacity = (lit ? 1 : .12)*(1-o.placardMat.opacity);
+        const lit = o.signed || o.rally || o.cheer>.35;
+        o.glow.material.opacity = o.march!=null ? 0 : (lit ? 1 : .12)*(1-o.placardMat.opacity);
         o.glow.scale.setScalar(lit ? 1.42 : .32);
-        o.glow.material.color.setHex(lit ? 0x61ffff : 0xffffff);
+        o.glow.material.color.setHex(o.cheer>.35 ? 0xffce77 : lit ? 0x61ffff : 0xffffff);
       }
       if (this.stationsOpen && !this.cinematic && !this.receipt.visible && !inspectingCrate && d2 < closestDistSq) {
         closestDistSq = d2;
