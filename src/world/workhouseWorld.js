@@ -2428,16 +2428,19 @@ export class WorkhouseWorld {
         // Send a wave of raised petitions from the counter to the rear.
         const delay = this.reducedMotion ? 0 : (o.pos.z+15)*.035;
         o.rally = o.march!=null || (this.rallyTime >= delay && this.rallyTime < delay+4.6);
+        const restored=this.verdict.kind==='restored' || this.verdict.kind==='collective';
+        const applause=restored && !o.isVip && this.verdict.elapsed>1.1+delay && o.march==null;
+        o.cheer=THREE.MathUtils.damp(o.cheer??0,applause?1:0,6,dt);
         animateDeveloper(o,dt,timeSec,this.playerPos,this.queueReaction,this.danceBeat,this.reducedMotion);
       }
       const show = visibleCards.includes(o);
       o.placardMat.opacity = THREE.MathUtils.damp(o.placardMat.opacity,show ? .96 : 0,9,dt);
       o.placard.visible = o.placardMat.opacity > .03;
       if (o.glow) {
-        const lit = o.signed || o.rally;
+        const lit = o.signed || o.rally || o.cheer>.35;
         o.glow.material.opacity = (lit ? 1 : .12)*(1-o.placardMat.opacity);
         o.glow.scale.setScalar(lit ? 1.42 : .32);
-        o.glow.material.color.setHex(lit ? 0x61ffff : 0xffffff);
+        o.glow.material.color.setHex(o.cheer>.35 ? 0xffce77 : lit ? 0x61ffff : 0xffffff);
       }
       if (this.stationsOpen && !this.cinematic && !this.receipt.visible && !inspectingCrate && d2 < closestDistSq) {
         closestDistSq = d2;
