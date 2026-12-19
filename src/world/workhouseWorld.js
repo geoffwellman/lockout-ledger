@@ -155,6 +155,7 @@ export class WorkhouseWorld {
     this.pulse = { value: 1 }; // Normalised time since the last rejection, 1 at rest.
     this.visorFlash = 0;
     this.overseerRecoil = 0;
+    this.handover = null;
     this.fakeoutTimer = -1;
     this.cloutDispenseTimer = -1;
     this.cloutPassMode = false;
@@ -297,7 +298,7 @@ export class WorkhouseWorld {
     }
   }
 
-  get cinematic() { return this.rejecting || !!this.verdict.kind || this.hatch.descending; }
+  get cinematic() { return this.rejecting || !!this.handover || this.fakeoutTimer >= 0 || !!this.verdict.kind || this.hatch.descending; }
   get rejecting() { return this.press.active; }
 
   buildEnvironmentMap() {
@@ -1758,7 +1759,7 @@ export class WorkhouseWorld {
       this.scene.add(g);
       this.sweepers.push({
         group: g,
-        tag,
+        beam, halo, tag,
         baseZ: sp.z,
         isHigh: sp.isHigh,
         halfWidth: half,
@@ -1812,6 +1813,12 @@ export class WorkhouseWorld {
     }
     this.shakeAmount = 0.42;
     this.velZ = knockbackStrength;
+  }
+
+  submitEvidence(duration, onVerify) {
+    if (this.press.ticket) this.press.ticket.visible = false;
+    this.handover = { remaining: duration, onVerify };
+    this.thirdPerson.deliver();
   }
 
   triggerAct3LadleFakeout(onComplete) {
@@ -1877,6 +1884,20 @@ export class WorkhouseWorld {
     this.bowlFill.intensity=.16;
     this.verdict.advance(dt);
     this.press.advance(dt);
+    // Keep the handoff, the ladle and the camera on the same simulation clock.
+    if (this.handover) {
+      const handover = this.handover;
+      const target = Math.atan2(this.playerPos.x, this.playerPos.z + 17.4);
+      const delta = target - this.yaw;
+      const blend = this.reducedMotion ? 1 : 1 - Math.exp(-9 * dt);
+      this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * blend;
+      this.pitch += (.16 - this.pitch) * blend;
+      handover.remaining -= dt;
+      if (handover.remaining <= 0) {
+        this.handover = null;
+        handover.onVerify();
+      }
+    }
     const shot = this.rejecting;
     const beat = this.press.time ?? 0;
     const focus = shot ? THREE.MathUtils.smoothstep(beat,-2.66,-1.62) * (1-THREE.MathUtils.smoothstep(beat,.92,1.64)) : 0;
@@ -2217,8 +2238,8 @@ export class WorkhouseWorld {
       for (const sw of this.sweepers) {
         // Knockback crosses the nearest gate while the ticket is still in
         // flight. Reveal its beam and warning only when control returns.
-        sw.group.visible = !shot;
-        if (shot) continue;
+        sw.group.visible = !this.cinematic;
+        if (this.cinematic) continue;
         const curX = sw.isHigh ? Math.sin(timeSec * sw.speed) * 1.1 : Math.sin(timeSec * sw.speed + sw.phase) * 2.45;
         const curZ = sw.baseZ + Math.cos(timeSec * 0.75 + sw.phase) * 1.25;
         sw.group.position.x = curX;
@@ -2244,7 +2265,7 @@ export class WorkhouseWorld {
           this.velZ = 14.5;
           this.shakeAmount = 0.32;
           this.audio.playSweeperKnockback();
-          callbacks?.onSweeperHit?.();
+          callbacks?.onSweeperHit?.(sw.isHigh);
         }
       }
     }
@@ -2302,6 +2323,11 @@ export class WorkhouseWorld {
     this.discoLit=isDancing && !this.reducedMotion;
     animateOverseer(this,dt,timeSec,focus);
     this.press.pose();
+    // Hand off the tray prop to the bowl rig at the start of the verdict.
+    if (this.verdict.kind === 'denied' && this.press.ticket) {
+      this.droppedTicketGroup.visible = false;
+      this.press.returnSlab(this.verdict.elapsed);
+    }
     this.drivePress();
     this.flexLines();
 
@@ -2435,6 +2461,16 @@ export class WorkhouseWorld {
 
     this.archiveLights(timeSec);
     this.thirdPerson.frame(this,dt,timeSec,closestOrphanObj?.pos);
+    // A crossed gate can sit between the shoulder camera and the player.
+    // Leave its floor stripe and posts visible when the beam would obscure them.
+    if (this.sweepersActive && !this.cinematic) {
+      for (const sw of this.sweepers) {
+        const z = sw.group.position.z;
+        const behind = (this.camera.position.z - z) * (this.playerPos.z - z) < 0;
+        const clear = Math.abs(this.playerPos.z - z) > .66;
+        sw.beam.visible = sw.halo.visible = sw.tag.visible = !(behind && clear);
+      }
+    }
     curtainCall(this,timeSec);
     this.inspect();
     this.groundCast();
