@@ -247,6 +247,10 @@ export class DenialPress {
     this.papers.instanceMatrix.needsUpdate = true;
   }
 
+  returnSlab(elapsed) {
+    this.eject(release + elapsed, this.world.reducedMotion);
+  }
+
   eject(t, quiet) {
     const {ticket,world:w} = this;
     const p = clamp((t-release)/(catchTime-release),0,1);

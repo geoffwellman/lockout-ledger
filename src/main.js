@@ -801,18 +801,22 @@ async function boot() {
 
   function triggerStamp(code, headline, sub, flash = true, isVipGold = false, presentation) {
     const decision = code === '403 PERMISSION_DENIED' || code === '403 BILLING_ACTIVE_ACCESS_REVOKED';
-    const receipt = presentation === 'receipt';
+    const field = presentation === 'field';
+    const receipt = presentation === 'receipt' || field;
     if (!receipt) audio.playStampSlam(isVipGold);
     stampBanner.classList.remove('crate-slip');
     stampBanner.classList.toggle('decision-slip', decision);
     stampBanner.classList.toggle('receipt-outcome', receipt);
+    stampBanner.classList.toggle('field-note', field);
+    stampBanner.classList.toggle('verification', presentation === 'verification');
     stampBanner.classList.toggle('vip-gold', isVipGold);
     stampCode.textContent = code;
     stampHeadline.textContent = headline;
     stampSub.textContent = sub;
     stampBanner.classList.add('visible');
     clearTimeout(stampTimer);
-    stampTimer = setTimeout(() => stampBanner.classList.remove('visible'), decision ? 1560 : receipt ? 2600 : 4400);
+    const duration = decision ? 1560 : field ? 1750 : receipt ? 2600 : 4400;
+    stampTimer = setTimeout(() => stampBanner.classList.remove('visible'), duration);
 
     if (flash && !isVipGold) {
       crimsonFlash.classList.add('active');
@@ -1293,6 +1297,46 @@ async function boot() {
     return `${arrow} ${label} · ${Math.ceil(Math.hypot(dx,dz))} m`;
   }
 
+  const counter = { x: 0, z: -11.25 };
+  const fileNames = { receipt: 'Receipt', logs: 'Clean logs', forum: 'Forum thread' };
+  const beamHint = world.mobile ? 'Go around low beams. Tap Duck for high ones.' :
+    'Go around low beams. Hold C for high ones.';
+  let turnTarget = null;
+
+  function nearestFile() {
+    let nearest;
+    for (const file of world.shards) {
+      if (file.collected) continue;
+      if (!nearest || file.pos.distanceToSquared(world.playerPos) < nearest.pos.distanceToSquared(world.playerPos)) nearest = file;
+    }
+    return nearest;
+  }
+
+  function guideTo(pos, label) {
+    pleaKeyHint.textContent = '[E / SPACE] • FACE TARGET';
+    pleaLabel.textContent = directionTo(pos, label);
+    pleaSub.textContent = world.mobile ? 'Tap to face target' : 'Turn to face it · Walk to reach it';
+    btnPlead.classList.add('ready', 'guide');
+  }
+
+  // Turn once along the short arc. Never take control of the player's feet.
+  function updateTurn(dt) {
+    if (!turnTarget) return;
+    if (!canLook() || (turnTarget === counter && world.isAtCounter())) {
+      turnTarget = null;
+      return;
+    }
+    const { x, z } = world.playerPos;
+    const delta = Math.atan2(x - turnTarget.x, z - turnTarget.z) - world.yaw;
+    const angle = Math.atan2(Math.sin(delta), Math.cos(delta));
+    const done = world.reducedMotion || (Math.abs(angle) < .012 && Math.abs(world.pitch) < .012);
+    const blend = done ? 1 : 1 - Math.exp(-14 * dt);
+    world.thirdPerson.faceTime = .42;
+    world.yaw += angle * blend;
+    world.pitch *= 1 - blend;
+    if (done) turnTarget = null;
+  }
+
   const hatchPrompts = {
     inspect: ['Try the brass ring', 'A service hatch sits between the guards.'],
     follow: ['Locked · Check the right guard’s boots', 'A violet wire disappears under the plinth.'],
@@ -1309,6 +1353,7 @@ async function boot() {
   }
 
   function updatePleaButtonUI() {
+    btnPlead.classList.remove('guide');
     const atCounter = world.isAtCounter();
     const nearDm = world.isNearDmTube();
     const nearPod = world.getNearbyCloutPodium();
@@ -1442,11 +1487,7 @@ async function boot() {
     }
 
     if (dmCaseOpen && collectedShards === 3 && !atCounter) {
-      pleaKeyHint.textContent = 'CASE 403 • EVIDENCE COMPLETE';
-      pleaLabel.textContent = directionTo(world.dmTube.pos, 'Green tube');
-      pleaSub.textContent = 'Return to the tube for human review.';
-      btnPlead.classList.remove('ready');
-      return;
+      return guideTo(world.dmTube.pos, 'Green tube');
     }
 
     if (act === 1) {
@@ -1456,10 +1497,14 @@ async function boot() {
         const appeal = appealAt(world.playerPos.x);
         pleaKeyHint.textContent = '[SPACE / E]   ·   ' + appeal.model.toUpperCase() + ' APPEAL';
         pleaSub.textContent = '← Move to choose →   ·   ' + appeal.difficulty + ' catch  +' + appeal.bonus;
-        if (world.mobile) pleaLabel.textContent = 'Beg for ' + appeal.model;
-      } else pleaSub.textContent = 'WASD to walk · Shift to run · V for view';
+        if (world.mobile) {
+          pleaLabel.textContent = 'Beg for ' + appeal.model;
+          pleaSub.textContent = '◀ Choose ▶ · ' + appeal.difficulty + ' +' + appeal.bonus;
+        }
+      } else pleaSub.textContent = world.mobile ? 'Drag to look · Arrows to walk' : 'WASD to walk · Shift to run · V for view';
       if (!atCounter) pleaLabel.textContent = world.approachCounter ? 'Approaching…' : 'Walk to the counter';
       btnPlead.classList.toggle('ready', !world.approachCounter);
+      return;
     } else if (act === 2) {
       hudAct.textContent = 'ACT II';
       if (receiptActive()) {
@@ -1478,34 +1523,23 @@ async function boot() {
           : 'Return to the counter';
         pleaSub.textContent = atCounter ? 'Present your active paid subscription at the counter' : 'Walk back to plead again.';
       }
-      btnPlead.classList.add('ready');
     } else if (act === 3) {
       if (!dmCaseOpen) hudAct.textContent = 'ACT III';
       if (collectedShards < 3) {
-        const nearest = world.shards.filter(shard => !shard.collected)
-          .sort((a,b) => a.pos.distanceToSquared(world.playerPos) - b.pos.distanceToSquared(world.playerPos))[0];
-        if (nearest) {
-          const names = {receipt:'Receipt',logs:'Clean logs',forum:'Forum thread'};
-          pleaLabel.textContent = `${directionTo(nearest.pos, names[nearest.id])} (${collectedShards}/3)`;
-        }
-        pleaKeyHint.textContent = 'NEAREST EVIDENCE';
-        pleaSub.textContent = 'Go around low beams · C to duck under high ones';
-        btnPlead.classList.remove('ready');
-      } else {
-        pleaLabel.textContent = '“PLEASE, SIR! BEHOLD MY PROOF—RESTORE MY ACCESS!”';
-        pleaSub.textContent = atCounter
-          ? 'Present all 3 Evidence Shards to the Ration Overseer!'
-          : `Carry your 3 Evidence Shards ${dist}m to the Counter!`;
-        btnPlead.classList.toggle('ready', atCounter);
+        const file = nearestFile();
+        if (file) guideTo(file.pos, fileNames[file.id]);
+        return;
       }
+      if (!atCounter) return guideTo(counter, 'Counter');
+      pleaLabel.textContent = world.mobile ? 'Submit all three files' : '“PLEASE, SIR! BEHOLD MY PROOF—RESTORE MY ACCESS!”';
+      pleaSub.textContent = 'Present all 3 Evidence Shards to the Ration Overseer!';
     } else {
       if (!dmCaseOpen) hudAct.textContent = 'ACT IV // ENDLESS';
+      if (!atCounter) return guideTo(counter, 'Counter');
       pleaLabel.textContent = '“Please, Sir, just one Hydrogen or Neon call...”';
-      pleaSub.textContent = atCounter
-        ? 'Beg for your access back again in the Endless Queue'
-        : `Shuffle ${dist}m forward to beg again`;
-      btnPlead.classList.toggle('ready', atCounter);
+      pleaSub.textContent = 'Beg for your access back again in the Endless Queue';
     }
+    btnPlead.classList.add('ready');
   }
 
   function handlePleadAction({ instantForTest = false } = {}) {
@@ -1514,6 +1548,7 @@ async function boot() {
       if (world.dmPressure != null) launchCapsule();
       return;
     }
+    turnTarget = null;
     audio.ensureContext();
 
     if (world.hatch.near) {
@@ -1551,7 +1586,7 @@ async function boot() {
         triggerStamp(
           'X RATE LIMIT',
           `PODIUM COOLING DOWN (${Math.ceil(pod.cooldown)}s)`,
-          'Try another gold Clout Farm podium or press [F] on a fellow dev to quote-post their case!'
+          'Try another gold Clout Farm podium or inspect a fellow dev to quote-post their case!'
         );
         return;
       }
@@ -1631,16 +1666,11 @@ async function boot() {
     }
 
     if (dmCaseOpen && collectedShards === 3 && !world.isAtCounter()) {
-      triggerStamp('CASE 403 • FILE COMPLETE', directionTo(world.dmTube.pos, 'Green tube'), returnToTube, false, true);
+      turnTarget = world.dmTube.pos;
       return;
     }
     if (act === 3 && collectedShards < 3) {
-      triggerStamp(
-        'EVIDENCE INCOMPLETE',
-        `${collectedShards} OF 3 SHARDS`,
-        'Collect the Gold Receipt, Cyan Clean Logs, and Emerald Thread #198824 in the hall first!',
-        false
-      );
+      turnTarget = nearestFile()?.pos;
       return;
     }
 
@@ -1655,15 +1685,7 @@ async function boot() {
         world.approachCounter = true;
         return;
       }
-      const dist = Math.ceil(world.distanceToCounter());
-      world.velZ = -9.5;
-      audio.playVoice('plea_act1', { bus: 'player' });
-      triggerStamp(
-        'QUEUE PROTOCOL',
-        'STEP CLOSER, SUPPLICANT',
-        `Still ${dist}m from the Token Dispensary—shuffle forward with WASD or [Shift] to beg for your access back!`,
-        false
-      );
+      turnTarget = counter;
       return;
     }
 
@@ -1724,27 +1746,25 @@ async function boot() {
         triggerStamp(
           '403 BILLING_ACTIVE_ACCESS_REVOKED',
           'BILLING ACTIVE • ACCESS REVOKED',
-          'ToS Sweeper Gates deployed! Dodge or duck [C] under high lasers and collect all 3 Evidence Shards.'
+          beamHint
         );
 
         hudObjective.textContent =
-          `Turn around for the evidence. Dodge low beams and duck under high ones (${collectedShards}/3).`;
+          `Walk to each file. ${beamHint}`;
         updatePleaButtonUI();
       });
     } else if (act === 3 && collectedShards >= 3) {
       pleaBusy = true;
       audio.playVoice('plea_act3', { bus: 'player' });
-      world.thirdPerson.deliver();
-      const beatMs = instantForTest ? 80 : 2100;
-
-      setTimeout(() => {
+      clearMovement();
+      world.submitEvidence(instantForTest ? .08 : 2.1, () => {
         audio.playLadleFakeout();
         audio.playVoice('overseer_act3_tease', { bus: 'overseer' });
         triggerStamp(
-          'VERIFYING PROOF...',
-          'PREPARING ACCESS RESTORATION...',
+          'THREE FILES VERIFIED',
+          'Restoring access…',
           `Paid Receipt: VALID • Clean ${chosenModel} Logs: VALID • Unlocking the token ladle...`,
-          false
+          false, true, 'verification'
         );
 
         world.triggerAct3LadleFakeout(() => {
@@ -1769,7 +1789,7 @@ async function boot() {
 
           world.verdict.start('denied', showFinalDossier);
         });
-      }, beatMs);
+      });
     } else if (act === 4) {
       pleaBusy = true;
       audio.playVoice('plea_act4', { bus: 'player' });
@@ -1918,7 +1938,7 @@ async function boot() {
 
   document.addEventListener('pointerlockchange', () => {
     const locked = document.pointerLockElement === canvas;
-    draggingLook = false;
+    lookPointer = null;
     paused = false;
     pauseBanner.classList.add('hidden');
     if (!locked) {
@@ -1938,44 +1958,49 @@ async function boot() {
   function lookVertical(delta) {
     world.pitch = Math.max(-1.22, Math.min(.68, world.pitch - delta));
   }
-  let draggingLook = false;
+  let lookPointer = null;
   let lastDragX = 0;
   let lastDragY = 0;
+  const canLook = () => started && !perksDialog.open && !questActive && !world.cinematic &&
+    !paused && !dossierDialog.open && !caseDialog.open && !lookupDialog.open;
 
   document.addEventListener('mousemove', (e) => {
-    if (!started || perksDialog.open || questActive || world.cinematic || paused || dossierDialog.open) return;
-    if (document.pointerLockElement === canvas) {
-      world.yaw -= e.movementX * 0.0022;
-      lookVertical(e.movementY * 0.002);
-    } else if (draggingLook) {
-      const dx = e.clientX - lastDragX;
-      const dy = e.clientY - lastDragY;
-      lastDragX = e.clientX;
-      lastDragY = e.clientY;
-      world.yaw -= dx * 0.0035;
-      lookVertical(dy * 0.003);
-    }
+    if (document.pointerLockElement !== canvas || !canLook()) return;
+    if (e.movementX || e.movementY) turnTarget = null;
+    world.yaw -= e.movementX * 0.0022;
+    lookVertical(e.movementY * 0.002);
   });
 
+  // The other thumb can release a movement button without ending this drag.
   canvas.addEventListener('pointerdown', (e) => {
-    if (!started || perksDialog.open || questActive || world.cinematic || paused || dossierDialog.open) return;
-    if (!document.pointerLockElement) {
-      draggingLook = true;
-      lastDragX = e.clientX;
-      lastDragY = e.clientY;
-    }
-  });
-  window.addEventListener('pointerup', () => {
-    draggingLook = false;
-  });
-
-  canvas.addEventListener('pointermove', (e) => {
-    if (questActive || perksDialog.open || world.cinematic || !draggingLook || e.pointerType !== 'touch') return;
-    world.yaw -= (e.clientX - lastDragX) * 0.006;
-    lookVertical((e.clientY - lastDragY) * 0.005);
+    if (!canLook() || document.pointerLockElement || lookPointer !== null) return;
+    lookPointer = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
     lastDragX = e.clientX;
     lastDragY = e.clientY;
   });
+  canvas.addEventListener('lostpointercapture', (e) => {
+    if (e.pointerId === lookPointer) lookPointer = null;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== lookPointer || document.pointerLockElement || !canLook()) return;
+    const touch = e.pointerType === 'touch';
+    turnTarget = null;
+    world.yaw -= (e.clientX - lastDragX) * (touch ? .006 : .0035);
+    lookVertical((e.clientY - lastDragY) * (touch ? .005 : .003));
+    lastDragX = e.clientX;
+    lastDragY = e.clientY;
+  });
+
+  const viewButton = document.getElementById('btn-view');
+  viewButton.hidden = !world.thirdPerson.root;
+  viewButton.setAttribute('aria-pressed', String(!!world.thirdPerson.enabled));
+  function toggleView() {
+    if (!canLook() || viewButton.hidden) return;
+    world.thirdPerson.enabled = !world.thirdPerson.enabled;
+    viewButton.setAttribute('aria-pressed', String(world.thirdPerson.enabled));
+  }
+  viewButton.addEventListener('click', toggleView);
 
   // Keyboard Controls (WASD, Shift Surge, C/Ctrl Duck, F Inspect Queue, Space/E Plead, Esc Free Mouse)
   window.addEventListener('keydown', (e) => {
@@ -1985,7 +2010,7 @@ async function boot() {
       return;
     }
     if (!e.repeat && e.code === 'KeyV') {
-      world.thirdPerson.enabled = !world.thirdPerson.enabled;
+      toggleView();
       return;
     }
     if (!e.repeat && e.code === 'KeyI') {
@@ -2002,7 +2027,7 @@ async function boot() {
     }
     if (e.code === 'Escape') {
       if (document.pointerLockElement) document.exitPointerLock();
-      draggingLook = false;
+      lookPointer = null;
       pauseBanner.classList.add('hidden');
       syncMouseLockHint();
       return;
@@ -2113,7 +2138,7 @@ async function boot() {
   const duckButton = document.querySelector('[data-move="crouch"]');
   window.addEventListener('blur', () => {
     for (const key of Object.keys(input)) input[key] = false;
-    draggingLook = false;
+    lookPointer = null;
   });
 
   const perkMessage = document.getElementById('perk-message');
@@ -2126,7 +2151,7 @@ async function boot() {
   let codeUsed = false;
   let skipScan = false;
   const clearMovement = () => {
-    draggingLook = false;
+    lookPointer = null;
     for (const key of Object.keys(input)) input[key] = false;
     if (document.pointerLockElement) document.exitPointerLock();
   };
@@ -2338,6 +2363,7 @@ async function boot() {
     document.body.classList.toggle('cinematic', world.cinematic);
     if(pleaBusy || dmBusy || world.cinematic) record.stop();
     world.danceBeat=record.beat();
+    updateTurn(dt);
     world.update(dt, now * 0.001, input, {
       onReceiptLost: () => {
         if (petition.stage !== 'locked') return;
@@ -2347,6 +2373,7 @@ async function boot() {
         hudObjective.textContent = 'Plead again or try the green DM tube to find the duplicate.';
       },
       onShardCollected: (shard, outcome) => {
+        turnTarget = null;
         collectedShards++;
         shardCountEl.textContent = String(collectedShards);
         const row = document.getElementById(`shard-item-${shard.id}`);
@@ -2361,39 +2388,39 @@ async function boot() {
           return;
         }
         triggerStamp(
-          `EVIDENCE SHARD ${collectedShards}/3 ACQUIRED`,
-          shard.label,
+          `EVIDENCE FILED · ${collectedShards}/3`,
+          fileNames[shard.id],
           collectedShards === 3
-            ? (dmCaseOpen ? returnToTube : 'All 3 Evidence Shards collected! Return to the Token Dispensary to demand your access back!')
-            : `${3 - collectedShards} shard(s) remaining in the Ration Hall.`,
-          false
+            ? (dmCaseOpen ? 'Deliver to the green tube.' : 'Submit at the counter.')
+            : (collectedShards === 2 ? 'One file left.' : 'Two files left.'),
+          false, true, 'field'
         );
         if (dmCaseOpen) {
           updateDmCase();
         } else if (collectedShards === 3) {
           hudObjective.textContent =
-            'All 3 Evidence Shards acquired! Approach the Token Dispensary and press [Space]!';
+            'All three files collected. Submit them at the counter.';
         } else {
-          hudObjective.textContent = `Weave or duck [C] past the ToS Sweepers and collect the remaining Evidence Shards (${collectedShards}/3).`;
+          hudObjective.textContent = `Walk to each file. ${beamHint}`;
         }
         updatePleaButtonUI();
       },
-      onSweeperHit: () => {
+      onSweeperHit: (high) => {
         recordDenial();
         waitHours += 12;
-        let cloutNote = 'Tip: press [C] to duck under High Lasers!';
+        let cloutNote = '12 hours added to your wait.';
         if (farmedFollowers > 0 && !cloutPassActive) {
           const loss = Math.min(farmedFollowers, 600);
           farmedFollowers -= loss;
           updateCloutMeterUI();
-          cloutNote = `Algorithm shadowban: -${loss} in-game clout! Press [C] to duck under High Lasers!`;
+          cloutNote = `−${loss} clout · 12 hours added to your wait.`;
         }
         syncDossierText();
         audio.playVoice('overseer_sweeper_hit', { bus: 'overseer', delayMs: 80 });
         triggerStamp(
-          '403 QUEUE_VIOLATION',
-          'UNAUTHORIZED MOVEMENT!',
-          cloutNote
+          high ? '403 · HIGH BEAM' : '403 · LOW BEAM',
+          high ? (world.mobile ? 'Tap Duck to slip under' : 'Hold C to slip under') : 'Walk around the end',
+          cloutNote, true, false, 'field'
         );
       },
       onNearbyOrphan: (c, actor) => {
