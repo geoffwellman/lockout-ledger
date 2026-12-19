@@ -53,7 +53,7 @@ export function mantle(parent){
   const {smoothstep,clamp}=T.MathUtils;
   const length=1.325/down;
   let last=-1;
-  return (wind,time,duck,hips,spine,turn,reduced)=>{
+  return (wind,time,duck,hips,spine,turn,reduced,strafe,plant,hit)=>{
     const dt=time-last;
     const reset=reduced || last<0 || dt>.19 || dt<0;
     last=time;
@@ -65,8 +65,9 @@ export function mantle(parent){
       for(let j=1;j<=down;j++){
         const t=j/down,r=rows[j],prev=rows[j-1];
         const wave=Math.sin(9*time-t*6);
-        const target=.079+duck*(.18+.69*t)+wind*(.31+.79*t+.18*wave*t);
-        const bend=-turn*(.17+.68*wind)*t+wind*.17*Math.sin(time*6-5*t);
+        const impulse=reduced?0:(.26*plant+.46*hit)*t*t;
+        const target=.079+impulse+duck*(.18+.69*t)+wind*(.31+.79*t+.18*wave*t);
+        const bend=(reduced?0:-.39*strafe*t*t)-turn*(.17+.68*wind)*t+wind*.17*Math.sin(time*6-5*t);
         if(reset){
           r.angle=target;r.sway=bend;r.velocity=r.spin=0;
           continue;
