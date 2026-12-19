@@ -132,7 +132,11 @@ export function createSideQuest(world,onExit,onWin) {
   return {
     get run() { return run; },
     enter() {
-      if(run.stage==='won') run=new AfterHours(world.audio,onWin);
+      if(run.stage==='won') {
+        const best=run.best;
+        run=new AfterHours(world.audio,onWin);
+        run.best=best;
+      }
       document.body.classList.add('on-quest');
       hud.hidden=false;
       renderPass.scene=chamber.scene;

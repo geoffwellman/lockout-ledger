@@ -2372,7 +2372,18 @@ export class WorkhouseWorld {
         o.shuffle=(l-r);
       }
       const march=this.verdict.march;
-      if(!o.isVip && march>=0 && this.verdict.escape<0){
+      if(!o.isVip && this.verdict.kind==='walkout' && march>=0){
+        // First track a column leaving the counter, then cut to the
+        // same formation at the gate. Never move a case's pickup point.
+        const row=Math.round(o.phase/.85/2);
+        const side=Math.sign(o.pos.x);
+        const exit=this.verdict.escape;
+        const elapsed=exit<0?march:exit;
+        o.group.position.set(side*(1.17+.54*(row%2)),0,
+          (exit<0 ? 2.8 : 57.5)-1.9*row+elapsed*2.65);
+        o.group.rotation.y=0;
+        o.march=march;
+      }else if(!o.isVip && march>=0 && this.verdict.escape<0){
         // Stage the moving crowd independently of saved collision positions.
         const t=Math.max(0,march-.011*(o.row+15));
         const lane=1.02+.96*(Math.round(o.phase/.85/2)%2);
@@ -2451,7 +2462,7 @@ export class WorkhouseWorld {
       o.placard.visible = o.placardMat.opacity > .03;
       if (o.glow) {
         const lit = o.signed || o.rally || o.cheer>.35;
-        o.glow.material.opacity = (lit ? 1 : .12)*(1-o.placardMat.opacity);
+        o.glow.material.opacity = o.march!=null ? 0 : (lit ? 1 : .12)*(1-o.placardMat.opacity);
         o.glow.scale.setScalar(lit ? 1.42 : .32);
         o.glow.material.color.setHex(o.cheer>.35 ? 0xffce77 : lit ? 0x61ffff : 0xffffff);
       }

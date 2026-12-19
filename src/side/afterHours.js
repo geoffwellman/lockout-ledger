@@ -34,7 +34,12 @@ export class AfterHours {
     return t < go ? 'GO' : t < warning ? 'WAIT' : 'STOP';
   }
 
+  get voidEnding() {
+    return this.returns>=3 && this.health===3 && this.hits===3;
+  }
+
   get grade() {
+    if(this.voidEnding)return 'The fine print fought back';
     if (this.retries) return 'Approved on appeal';
     if (this.health === 3 && !this.spotted && !this.misses && this.perfects === 3) return 'Audit proof';
     if (this.health === 3) return 'Unanimous decision';
@@ -298,6 +303,8 @@ export class AfterHours {
         this.stage==='desk' ? 'Ring for service' : this.stage==='opening' ? 'Unlocking…' : 'Open Door 404', this.stage!=='opening'];
     }
     if (this.stage === 'won') {
+      if(this.voidEnding)return ['Terms of your service','SECRET ENDING  ·  THE REVERSAL',
+        'They clicked “I agree” without reading. They now owe you support. Priority reply earned.', 'Return to the hall',true];
       return ['Clause not found','CASE DISMISSED  ·  '+this.health+' / 3 APPEALS LEFT',this.accessRestored ? 'You beat the Terms. Your account is already restored.' : 'Priority DM earned. A human must reply but can uphold the ban.', 'Return to the hall', true];
     }
     // The match has its own two-sided HUD and input prompts.
