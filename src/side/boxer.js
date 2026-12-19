@@ -76,7 +76,7 @@ export async function loadBoxer(assets) {
     const jab=hits===2;
     const guard=fight.guard>0 ? ease(fight.parryTime-fight.guard,0,.09) : 0;
     const rush=fight.move==='rush';
-    const draw=!rush ? 0 : stage==='roll' ? ease(t,.14,.55) :
+    const draw=stage==='rebuttal' ? 1-ease(t,.23,.54) : !rush ? 0 : stage==='roll' ? ease(t,.14,.55) :
       stage==='object' || stage==='hit' || stage==='lost' ? 1-ease(t,.05,.4) :
       counter ? 1-ease(run.objectElapsed+t,.05,.4) : 0;
     root.rotation.y=(hero?1.26:1.02)*(1-turn);

@@ -2,7 +2,7 @@
 // split by seal. A counter opens only after the entire sequence clears.
 const normal = [['low'], ['high','rush'], ['stamp','low','rush']];
 const hardMode = [['low','high'], ['high','rush'], ['stamp','high','low','rush']];
-const edge = -6.6, speed = 6.8, jumpDuration = 1.04, clearance = .78;
+const edge = -8.25, speed = 6.8, jumpDuration = 1.04, clearance = .78;
 export const strideLength = 2.72;
 const dashDuration = .2;
 // Integrate remaining distance so a dash starts fast and brakes into the stance.
@@ -22,6 +22,11 @@ export class Duel {
     this.dashDir = this.dash = this.cooldown = this.guard = this.jumpBuffer = 0;
     this.landing = this.gait = this.lean = 0;
     this.imminent = this.parried = false;
+  }
+
+  get canReturn() {
+    return this.scroll && this.projectileX < this.origin && !this.attempted &&
+      this.projectileX >= this.x && this.projectileX-this.x <= clearance+this.speed*this.returnWindow;
   }
 
   get air() { return this.jump / jumpDuration; }
@@ -58,6 +63,7 @@ export class Duel {
 
   prepare(hits, followUp, hard) {
     this.afterStamp = followUp && this.move === 'stamp';
+    this.returnWindow=hard ? .22 : .34;
     this.sequence = (hard ? hardMode : normal)[hits];
     this.index = followUp ? this.index+1 : 0;
     this.move = this.sequence[this.index];

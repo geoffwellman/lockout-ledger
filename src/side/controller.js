@@ -66,7 +66,7 @@ export function createSideQuest(world,onExit,onWin) {
     if (won) {
       byId('grade').textContent=run.grade;
       byId('time').textContent=(run.hard?'Hard':'Normal')+' · '+run.finishTime.toFixed(2)+'s · Best '+run.best.get(run.hard).toFixed(2)+'s';
-      byId('record').textContent=run.spotted+' spotted  /  '+run.perfects+' stamped  /  '+run.health+(run.health===1?' appeal left':' appeals left');
+      byId('record').textContent=run.returns+' returned  /  '+run.perfects+' stamped  /  '+run.health+(run.health===1?' appeal left':' appeals left');
     }
   }
 

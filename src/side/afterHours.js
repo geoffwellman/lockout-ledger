@@ -3,7 +3,7 @@ import { Duel } from './duel.js';
 // All encounters use simulation time. Leaving the basement freezes a run.
 const go = 1.85, warning = 2.32, cycle = 3.45;
 const objectTime = 2.45;
-const inRing = new Set(['ready','roll','object','strike','late','hit','lost']);
+const inRing = new Set(['ready','roll','rebuttal','object','strike','late','hit','lost']);
 export const auditStart = .71;
 
 export class AfterHours {
@@ -17,6 +17,7 @@ export class AfterHours {
     this.visualZ = 1.55;
     this.time = this.steps = this.coins = this.wave = this.hits = 0;
     this.spotted = this.misses = this.perfects = this.retries = 0;
+    this.returns = 0;
     this.health = 3;
     this.shield = this.blocked = this.perfect = false;
     this.change('scan');
@@ -125,13 +126,28 @@ export class AfterHours {
           this.retries++;
           this.fight = new Duel();
         }
+        this.returns = 0;
         this.startedAt = this.time;
         this.hits = this.lane = 0;
         this.health = 3;
         this.shield = this.perfects > 0;
         this.sendWave(true);
         break;
-      case 'roll': this.fight.parry(); break;
+      case 'roll':
+        if (this.fight.scroll && !this.fight.attempted) {
+          // One attempt per scroll. A missed counter still leaves time to
+          // jump or crouch. The distance test follows a moving player.
+          const caught=this.fight.canReturn;
+          this.fight.attempted=true;
+          if (caught) {
+            this.returns++;
+            this.fight.guard=.36;
+            this.fight.dash=0;
+            this.audio.playRustySlabClang();
+            this.change('rebuttal');
+          }
+        } else this.fight.parry();
+        break;
       case 'object':
         if (!this.fight.inRange) break;
         this.objectElapsed = this.elapsed;
@@ -152,6 +168,10 @@ export class AfterHours {
     const lastAudit = this.canAudit;
     const before = this.elapsed;
     this.elapsed += dt;
+    if (this.stage==='rebuttal' && before<.39 && this.elapsed>=.39) {
+      if(this.returns%2===0)this.shield=true;
+      this.audio.playStampSlam(true);
+    }
     if (this.stage === 'strike' && before < .18 && this.elapsed >= .18) this.audio.playStampSlam(true);
     if (this.stage === 'strike' && this.hits === 3 && before < 1.44 && this.elapsed >= 1.44) this.audio.playPaperTear();
     if (this.inRing && this.fight.step(dt,this.stage,this.elapsed,this.blocked)) {
@@ -166,6 +186,12 @@ export class AfterHours {
     this.visualLane += (this.lane-this.visualLane)*blend;
     this.visualZ += ((this.steps<8 ? 1.55-this.steps*.56 : .48)-this.visualZ)*(1-Math.exp(-dt*9));
     switch (this.stage) {
+      case 'rebuttal':
+        if (this.elapsed>=.74) {
+          if(this.fight.nextMove)this.sendWave(true,true);
+          else this.change('object');
+        }
+        break;
       case 'caught': if (this.elapsed > 1.05) this.change('scan'); break;
       case 'roll': {
         const { windup, move } = this.fight;
@@ -239,7 +265,7 @@ export class AfterHours {
 
   rematch() {
     if (this.stage !== 'won') return;
-    this.hits = this.retries = 0;
+    this.returns = this.hits = this.retries = 0;
     this.health = 3;
     this.shield = this.perfects > 0;
     this.fight = new Duel();

@@ -101,10 +101,10 @@ export function createFightFx(court,world) {
       wake.material.opacity=.3*(1-p*p);
     }
     const blocked=stage==='hit' && run.blocked;
-    burst.visible=((stage==='object' && fight.parried) || blocked) && elapsed<.45;
+    burst.visible=(stage==='rebuttal' || (stage==='object' && fight.parried) || blocked) && elapsed<.45;
     if(burst.visible) {
       const p=elapsed/.45;
-      burst.position.set(fight.x+1,1.65,.9);
+      burst.position.set(fight.x+1,stage==='rebuttal' ? (fight.move==='low' ? .57 : 2.34) : 1.65,.9);
       ring.scale.setScalar(reduced ? .68 : .24+1.12*(1-(1-p)**3));
       ring.material.opacity=1-p;
       flash.material.opacity=(reduced ? .4 : 1.4)*(1-p)**4;

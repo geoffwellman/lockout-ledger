@@ -28,6 +28,7 @@ function direction([action, key, label, path]) {
 function instruction(run, clearOfStamp) {
   switch (run.stage) {
     case 'ready': return run.hard ? 'Dodge twice, close in, strike' : 'Dodge, close in, strike';
+    case 'rebuttal': return run.returns%2 ? 'Returned to sender!' : 'Double return • Insured!';
     case 'roll': {
       const { move, imminent } = run.fight;
       if (move === 'rush') {
@@ -40,6 +41,8 @@ function instruction(run, clearOfStamp) {
         if (!clearOfStamp) return 'Dodge the mark!';
         return run.fight.nextMove==='high' ? 'Clear • Duck next' : 'Clear • Jump next';
       }
+      if (run.fight.attempted) return move==='low' ? 'Too early • Jump!' : 'Too early • Duck!';
+      if (run.fight.canReturn) return move==='low' ? 'Jump or return!' : 'Duck or return!';
       if (imminent) return move === 'low' ? 'Jump now!' : 'Hold duck!';
       return (run.followUp ? 'Follow-up • ' : '') + (move === 'low' ? 'Low scroll' : 'High scroll');
     }
@@ -111,7 +114,7 @@ export function createMatchHud(hud, setHard) {
     if (active) timer.style.transform = 'scaleX(' + run.clock + ')';
 
     const signature = [stage, run.hard, fight.safe, fight.attempted, !!fight.guard, !!fight.cooldown, run.health, run.hits, run.shield, run.blocked,
-      run.followUp, fight.move, fight.imminent, fight.inRange, clearOfStamp, mobile].join('/');
+      run.returns, fight.canReturn, run.followUp, fight.move, fight.imminent, fight.inRange, clearOfStamp, mobile].join('/');
     if (signature === previous) return;
     previous = signature;
     hud.classList.add('in-ring');
@@ -125,9 +128,10 @@ export function createMatchHud(hud, setHard) {
     const start = stage === 'ready' || stage === 'lost';
     mode.hidden = !start;
     mode.setAttribute('aria-pressed',String(run.hard));
-    record.hidden = !start && stage!=='roll';
+    record.hidden = !start && stage!=='roll' && stage!=='rebuttal';
+    if(stage==='rebuttal')record.textContent=run.returns%2 ? 'One more return earns insurance' : 'Two returns · One free block';
     if(stage==='roll'){
-      const phase=['I  ·  Fine print','II  ·  Enforcement','III  ·  Final notice'][run.hits];
+      const phase=['§1  ·  Reading is consent','§2  ·  Silence is consent','§3  ·  Dissent is consent'][run.hits];
       record.textContent=phase+'   /   '+(fight.index+1)+' of '+fight.sequence.length;
     }
     if (start) {
@@ -136,19 +140,21 @@ export function createMatchHud(hud, setHard) {
     }
     const counter = stage === 'object' && fight.inRange;
     const rush = stage === 'roll' && fight.move === 'rush';
+    const scroll=stage==='roll' && fight.scroll;
+    const reflect=scroll && !fight.attempted;
     const parry = rush && !fight.safe && !fight.attempted;
     ring.classList.toggle('can-parry',parry);
-    ring.classList.toggle('parry-now',parry && fight.imminent);
+    ring.classList.toggle('parry-now',(parry && fight.imminent) || (reflect && fight.canReturn));
     if (parry) ring.style.setProperty('--window',100*fight.parryTime/run.duration+'%');
-    attack.lastElementChild.textContent = start ? (stage === 'ready' ? 'Fight' : 'Retry') : rush ? 'Parry' : 'Strike';
-    attack.disabled = !start && !counter && !parry;
+    attack.lastElementChild.textContent = start ? (stage === 'ready' ? 'Fight' : 'Retry') : rush ? 'Parry' : scroll ? 'Return' : counter && run.hits===2 ? 'Finish' : 'Strike';
+    attack.disabled = !start && !counter && !parry && !reflect;
     find('[data-fight=dash]').disabled = !canMove(stage) || !!fight.cooldown;
     let guide = '';
     if (stage === 'object') guide = counter ? 'attack' : 'right dash';
     if (stage === 'roll') {
       if (rush) guide = fight.safe || fight.guard ? '' : fight.imminent && parry ? 'attack' : 'left dash';
       else if (fight.move === 'stamp') guide = clearOfStamp ? '' : 'left right';
-      else if (fight.imminent) guide = fight.move === 'low' ? 'jump' : 'duck';
+      else if (fight.imminent) guide = (fight.move === 'low' ? 'jump' : 'duck')+(fight.canReturn?' attack':'');
     }
     for (const button of buttons) {
       button.classList.toggle('guide', !button.disabled && guide.includes(button.dataset.fight));
