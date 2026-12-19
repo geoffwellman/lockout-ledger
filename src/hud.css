@@ -804,3 +804,14 @@ body.playing #stamp-banner.receipt-outcome.visible { top:auto; transform: rotate
 #walkout-ending { background:#10272b; border-left:3px solid #75e7cf; padding:.78rem; color:#effdfa; margin:.8rem 0; }
 #walkout-ending strong { color:#87edd6; }
 #walkout-ending p { margin:.4rem 0; }
+
+/* The dispatch camera gives the dial and the return chute the full frame. */
+body.posting :is(#mouse-hint,#voice-subtitle,#hud-top-left,#whisper-card,#reticle-wrap) {
+  visibility: hidden;
+}
+body.posting #bottom-controls { grid-template-columns: 1fr; }
+body.posting #mobile-dpad { display: none; }
+body.posting .plea-center { justify-self: center; }
+@media (max-height: 510px) {
+  body.posting #hud-top-right { visibility: hidden; }
+}

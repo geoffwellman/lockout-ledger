@@ -4,10 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const tau = 2 * Math.PI;
 const ivory = new T.MeshBasicMaterial({color:0xffdc91});
-const signal = new T.MeshBasicMaterial({color:0x42ffb4});
 const ember = new T.MeshBasicMaterial({color:0xff4a18});
 
-function part(parent, geometry, material, x=0, y=0, z=0) {
+export function part(parent, geometry, material, x=0, y=0, z=0) {
   const mesh = new T.Mesh(geometry, material);
   mesh.position.set(x,y,z);
   parent.add(mesh);
@@ -15,7 +14,7 @@ function part(parent, geometry, material, x=0, y=0, z=0) {
 }
 
 // Static ornaments share one draw call per finish. Only rigid subassemblies move.
-function weld(root) {
+export function weld(root) {
   const batches = new Map();
   for (const mesh of root.children) {
     mesh.updateMatrix();
@@ -96,115 +95,6 @@ export function createAppealClock(scene,{brass,copper},medallion) {
 export const PRESSURE = {low:.58, high:.8, duration:3.5};
 export function pressureAt(seconds) {
   return 1-Math.abs(1-2*Math.min(1,seconds/PRESSURE.duration));
-}
-
-export function buildPostalEngine(root, beacon, {assets,finishes}) {
-  const {iron,brass,copper,engraved}=finishes;
-  const chassis = new T.Group();
-  root.add(chassis);
-  const lathe = (parent, points, mat) =>
-    part(parent,new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),32),mat);
-  // The cast lantern cage sits between the foot and the pressure head.
-  // The central liner conceals returning mail behind the dial.
-  const cage=assets.instantiate('gaslamp_lantern',1.49,{alignBottom:true,rotY:-Math.PI/2});
-  if(cage) {
-    cage.scale.set(1.86,1,1.68);
-    cage.traverse(part=>{
-      if(!part.isMesh)return;
-      part.material=part.material.clone();
-      part.material.color.setHex(0x92bfc7);
-      part.material.envMapIntensity=1.6;
-    });
-    root.add(cage);
-  }
-  const waist=cage ? .365 : .515;
-  lathe(chassis,[[0,0],[.71,0],[.71,.12],[.59,.25],[waist,.31],[waist,1.08],[.66,1.27],[.66,1.4],[.37,1.51],[0,1.51]],iron);
-  for(const [r,y] of [[.7,.12],[.55,.3],[.52,1.06],[.65,1.29],[.65,1.39],[.35,1.53],[.35,2.52]]) {
-    part(chassis,new T.TorusGeometry(r,.041,8,32),brass,0,y).rotation.x=Math.PI/2;
-  }
-  for(const side of [-1,1]) {
-    const pipe = new T.CatmullRomCurve3([[.42,.38],[.81,.51],[.84,1.78],[.76,2.35],[.35,2.52]].map(([x,y])=>new T.Vector3(side*x,y,-.05)));
-    part(chassis,new T.TubeGeometry(pipe,26,.079,10,false),copper);
-    for(const y of [.77,1.04,1.28,1.68]) part(chassis,new T.CylinderGeometry(.112,.112,.075,10),brass,.84*side,y,-.05);
-    part(chassis,new T.CylinderGeometry(.044,.044,1,8),brass,.35*side,2);
-    part(chassis,new T.SphereGeometry(.094,12,10),beacon,.35*side,2.55);
-  }
-  // Porcelain pressure dial with the same calibrated arc as the HUD.
-  const dialY = .79;
-  // Fired enamel scale with a numbered pressure range and a red overrun.
-  const ceramic = document.createElement('canvas');
-  ceramic.width = ceramic.height = 384;
-  const ctx = ceramic.getContext('2d');
-  ctx.fillStyle = '#ffdc91';
-  ctx.fillRect(0,0,384,384);
-  ctx.fillStyle = '#492c21';
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 32px Georgia';
-  ctx.fillText('DEVREL',192,291);
-  ctx.font = 'bold 21px Georgia';
-  ctx.fillText('POST  ·  403',192,322);
-  const arc = 1.4*Math.PI;
-  const angle = p => Math.PI/2 + (.5-p)*arc;
-  ctx.font = 'bold 26px Georgia';
-  for(let i=0;i<=6;i++) {
-    const a=angle(i/6);
-    ctx.fillText(String(i*10),192+107*Math.cos(a),201-107*Math.sin(a));
-  }
-  const enamel = new T.CanvasTexture(ceramic);
-  enamel.colorSpace = T.SRGBColorSpace;
-  part(chassis,new T.CircleGeometry(.42,48),new T.MeshBasicMaterial({map:enamel}),0,dialY,.56);
-  part(chassis,new T.TorusGeometry(.443,.056,8,48),brass,0,dialY,.56);
-  part(chassis,new T.RingGeometry(.32,.399,20,1,angle(1),arc*(1-PRESSURE.high)),ember,0,dialY,.566);
-  part(chassis,new T.RingGeometry(.27,.399,32,1,angle(PRESSURE.high),arc*(PRESSURE.high-PRESSURE.low)),
-    new T.MeshBasicMaterial({color:0x007855}),0,dialY,.566);
-  for(let i=0;i<=30;i++){
-    const a=angle(i/30);
-    part(chassis,new T.BoxGeometry(.012,i%5 ? .04 : .1,.01),iron,.35*Math.cos(a),dialY+.35*Math.sin(a),.58).rotation.z=a-Math.PI/2;
-  }
-  // Fix the porcelain face to the cast frame with four recessed screws.
-  for(const x of [-.315,.315])for(const y of [-.315,.315]){
-    part(chassis,new T.CylinderGeometry(.026,.026,.015,12),iron,x,dialY+y,.615).rotation.x=Math.PI/2;
-    part(chassis,new T.BoxGeometry(.031,.005,.006),copper,x,dialY+y,.623).rotation.z=x>0 ? .7 : -.4;
-  }
-  part(chassis,new T.SphereGeometry(.062,12,8),brass,0,dialY,.62);
-  for(let i=0;i<6;i++){
-    const y = 2.7+i*1.7;
-    part(chassis,new T.CylinderGeometry(.37,.37,.145,28),brass,0,y);
-    part(chassis,new T.TorusGeometry(.372,.019,6,28),beacon,0,y).rotation.x=Math.PI/2;
-  }
-  weld(chassis);
-  const needle = part(root,new T.ConeGeometry(.035,.41,6).translate(0,.135,0),
-    new T.MeshBasicMaterial({color:0xb51c0c}),0,dialY,.613);
-  const capsule = new T.Group();
-  root.add(capsule);
-  lathe(capsule,[[0,-.34],[.18,-.34],[.24,-.27],[.24,.24],[.18,.34],[0,.34]],brass);
-  for(const y of [-.24,-.17,.17,.24]){
-    part(capsule,new T.TorusGeometry(.243,.025,8,22),Math.abs(y) > .2 ? iron : signal,0,y).rotation.x=Math.PI/2;
-  }
-  part(capsule,new T.BoxGeometry(.34,.21,.025),ivory,0,0,.24);
-  for(const side of [-1,1]) part(capsule,new T.BoxGeometry(.21,.018,.012),iron,.081*side,.037,.26).rotation.z=side*.55;
-  weld(capsule);
-  const piston = part(root,new T.CylinderGeometry(.285,.285,.28,24),engraved,0,1.53);
-  const wheel = new T.Group();
-  part(wheel,new T.TorusGeometry(.204,.036,8,28),copper);
-  for(let i=0;i<3;i++) part(wheel,new T.BoxGeometry(.04,.39,.04),brass).rotation.z=i*Math.PI/3;
-  part(wheel,new T.SphereGeometry(.07,12,8),brass);
-  weld(wheel);
-  wheel.position.set(-.85,1.58,.1);
-  root.add(wheel);
-  return (time, charge, flight) => {
-    const p = charge ?? .07+.025*Math.sin(time*3);
-    needle.rotation.z = (.5-p)*arc;
-    wheel.rotation.z = -p*5;
-    const launch = Math.max(0,flight);
-    const kick = Math.sin(Math.min(1, launch/.32)*Math.PI);
-    piston.position.y = 1.48-.13*p+.2*kick;
-    // Return from the depot below the plinth, hidden inside the iron case.
-    capsule.position.y = flight<0 ? 2-.13*p : flight<1.4
-      ? 2+10*launch*launch+.15*kick
-      : .78+1.22*T.MathUtils.smootherstep(flight,1.4,1.8);
-    capsule.rotation.y = launch<1.4 ? launch*launch*9 : 0;
-  };
 }
 
 // Re-form the engraved brass into a fluted bell. Work in model space
