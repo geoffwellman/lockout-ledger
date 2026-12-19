@@ -132,6 +132,7 @@ export class DenialPress {
     this.load = smooth(t,-1.36,-1.02) * (1-smooth(t,-.96,-.66));
     this.strike = clamp((t+.255)/.255,0,1)**2.25 * (1-smooth(t,.315,.61));
     this.lift = smooth(t,-1.01,-.49) * (1-this.strike) * (1-smooth(t,0,.12));
+    if (t-dt < -.47 && t >= -.47) this.world.audio.playPressLatch();
     if (this.time >= 0 && !this.primed) {
       this.primed = true;
       this.impact();
@@ -159,6 +160,7 @@ export class DenialPress {
     const square = smooth(t,-.285,-.035)*(1-smooth(t,.345,.72));
     const flourish=quiet ? 0 : this.reason==='billing' ? .32*Math.sin(10*t)*this.load :
       this.reason==='repeat' ? -.47*this.lift : 0;
+    const tension=quiet?0:smooth(t,-.65,-.45)*(1-smooth(t,-.27,-.08));
     const offset = ((quiet ? .66 : 1.32)+flourish)*this.reach*(1-square);
     this.die.position.set(-2.34*retract-.39*arc-offset,
       deck + 1.24*(1-this.strike) + (quiet ? .34 : 1.46)*this.lift
@@ -174,9 +176,9 @@ export class DenialPress {
     this.contact.material.opacity=.92*near;
     this.contact.scale.set(.78+.22*near,.64+.36*near,1);
     const rebound = t<0 || quiet ? 0 : Math.exp(-t*6.7)*Math.sin(32*t);
-    const compression = .183*rebound + .15*smooth(t,0,.042)*(1-smooth(t,.237,.378));
+    const compression = -.092*tension + .183*rebound + .15*smooth(t,0,.042)*(1-smooth(t,.237,.378));
     this.face.setVerdict(t >= 0);
-    this.face.ink.emissiveIntensity = .31 + .6*this.lift + (quiet || t<0 ? 0 : 1.7*Math.exp(-t*6));
+    this.face.ink.emissiveIntensity = .31 + .6*this.lift + .84*tension + (quiet || t<0 ? 0 : 1.7*Math.exp(-t*6));
     w.bowlRig.position.y -= .027*rebound;
     w.bowlRig.rotation.x += .09*rebound;
     this.grip.position.y = 1.39-compression;
@@ -184,7 +186,7 @@ export class DenialPress {
     this.piston.scale.y = 1-compression/.55;
     this.spring.scale.y = 1-compression/.46;
     this.hold(t);
-    this.sparks.visible = !quiet && t >= 0 && t < .62;
+    this.sparks.visible = !quiet && t >= 0 && t < .82;
     this.papers.visible = !quiet && t >= .03 && t < 1.6;
     if (this.sparks.visible) this.filings(t);
     if (this.papers.visible) this.appeals(t);
@@ -216,11 +218,14 @@ export class DenialPress {
       const vy = 1.55+(i*17%41)*.116;
       const a = side*(.45 + (i%9)*.19);
       const u = Math.max(0,t-i%6*.018);
-      const life = .25+v*.26;
+      // The slow, heavy chips hit the metal shelf and skip once.
+      const bounce=i%3===0 && vy<3.5;
+      const skip=bounce ? Math.max(0,u-vy/8.6) : 0;
+      const life = bounce ? .68 : .25+v*.26;
       const size = u>0 ? 1-smooth(u,.075,life) : 0;
       f.position.set(side*(.59+.18*(i%3)/2)+Math.sin(a)*speed*u,
-        deck+.018+u*(vy-8.6*u),trayZ+.24+Math.cos(a)*speed*u);
-      f.rotation.set(Math.atan2(17.2*u-vy,speed),a,0,'YXZ');
+        deck+.018+(skip ? skip*(.54*vy-8.6*skip) : u*(vy-8.6*u)),trayZ+.24+Math.cos(a)*speed*u);
+      f.rotation.set(Math.atan2(skip ? 17.2*skip-.54*vy : 17.2*u-vy,speed),a,0,'YXZ');
       f.scale.set(size,size,size*(.6+v*1.4));
       f.updateMatrix();
       this.sparks.setMatrixAt(i,f.matrix);

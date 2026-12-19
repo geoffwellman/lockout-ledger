@@ -1093,6 +1093,17 @@ export class WorkhouseWorld {
     this.scanner=new THREE.Mesh(new THREE.BoxGeometry(.057,.048,.011),
       new THREE.MeshBasicMaterial({color:0xffcaaa,toneMapped:false}));
     this.scanner.position.z=.022;
+    // Recess a hot pinhole in a travelling brass lens, parented to the
+    // same bone as the slit so a head turn cannot pull them apart.
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(.049,.013,6,20),
+      new THREE.MeshStandardMaterial({color:0x966439,roughness:.29,metalness:.78}));
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(.043,16,8),
+      new THREE.MeshBasicMaterial({color:0x510906}));
+    glass.scale.z=.55;
+    this.pupil = new THREE.Mesh(new THREE.CircleGeometry(.025,20),
+      new THREE.MeshBasicMaterial({color:0xffe5a5,toneMapped:false}));
+    this.pupil.position.z=.028;
+    this.scanner.add(bezel,glass,this.pupil);
     this.visorSlit.add(this.scanner);
     const optics = new THREE.Group();
     this.overseerBodyPivot.add(optics);
@@ -2014,8 +2025,10 @@ export class WorkhouseWorld {
 
     this.shakeAmount = Math.max(0, this.shakeAmount - dt * 1.5);
     if (this.reducedMotion) this.shakeAmount = 0;
-    const sx = (Math.random() - 0.5) * this.shakeAmount * 0.25;
-    const sy = (Math.random() - 0.5) * this.shakeAmount * 0.25;
+    // A short vertical kick, then a smaller return stroke. Sample the
+    // press clock so frame drops do not change the direction of impact.
+    const sx = shot ? .032*Math.sin(beat*35)*this.shakeAmount : (Math.random()-.5)*this.shakeAmount*.25;
+    const sy = shot ? -.17*Math.sin(beat*29)*this.shakeAmount : (Math.random()-.5)*this.shakeAmount*.25;
 
     this.camera.position.set(
       this.playerPos.x + sx,
