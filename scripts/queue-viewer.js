@@ -3,6 +3,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {WorkhouseAssets} from '../src/world/workhouseAssets.js';
 import {cast,bindCast} from '../src/world/queueCast.js';
+import {queueLine} from '../src/world/queueLines.js';
 import {animateDeveloper} from '../src/world/queueActors.js';
 
 const renderer=new T.WebGLRenderer({antialias:true});
@@ -68,13 +69,13 @@ await Promise.all(['brass_token_bowl',...names.map(n=>'queue_'+n)].map(async id=
   gltf.scene.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
 }));
 const actors=names.map((name,i)=>{
-  const {height,voice}=cast[name],id='queue_'+name;
+  const {height,motion}=cast[name],id='queue_'+name;
   const group=new T.Group(),bodyPivot=new T.Group();
   const model=assets.instantiate(id,height,{alignBottom:true,rotY:-Math.PI/2});
   const rig=bindCast(assets,model,name,height);
   const shade=shadow.clone();
   bodyPivot.add(model);group.add(bodyPivot,shade);scene.add(group);
-  return {variant:voice,rig,shade,group,bodyPivot,height,phase:i*.93,pos:group.position,baseYaw:0};
+  return {variant:motion,rig,shade,group,bodyPivot,height,phase:i*.93,pos:group.position,baseYaw:0};
 });
 let time=0,last=0,stamp=-20,union=-20,dancing=false,paused=false,selected=-1;
 const art=document.querySelector('aside');
@@ -91,11 +92,23 @@ toggle.onclick=()=>{
   toggle.textContent=compare?'Hide art':'Show art';
   arrange(selected);
 };
+const voice=document.querySelector('#voice'),speaker=new Audio();
+const hint='In-game rigs · Drag to orbit, scroll to zoom';
+speaker.onended=()=>status.textContent=hint;
+voice.onclick=()=>{
+  const actor=actors[selected];
+  const take=queueLine(cast[names[selected]].voice,false);
+  actor.outburstAt=time;
+  speaker.src=window.queueFiles?.voices?.[take.clip]??'/assets/audio/voices/'+take.clip+'.mp3';
+  status.textContent=take.line;
+  speaker.play().catch(()=>status.textContent=take.line);
+};
 const select=document.querySelector('#select');
 function arrange(index){
   selected=index;
   const solo=index>=0;
-  portrait.hidden=toggle.hidden=!solo;
+  speaker.pause();
+  voice.hidden=portrait.hidden=toggle.hidden=!solo;
   art.hidden=!solo||!compare;
   if(!art.hidden){
     const img=art.querySelector('img');
@@ -103,7 +116,7 @@ function arrange(index){
     img.alt=titles[index]+' model reference';
   }
   document.querySelector('h1').textContent=titles[index]??'The waiting list';
-  status.textContent='In-game rigs · Drag to orbit, scroll to zoom';
+  status.textContent=hint;
   [...select.children].forEach((el,i)=>el.setAttribute('aria-pressed',i===index+1));
   const narrow=camera.aspect<1.1;
   actors.forEach((a,i)=>{
@@ -139,15 +152,24 @@ if(new URLSearchParams(location.search).has('frames')){
   renderer.setSize(1440,810);
   camera.aspect=16/9;camera.updateProjectionMatrix();
   controls.enabled=false;
+  // The voice reel leaves each performer enough time to finish a line.
+  // Keep the original two-second silent cuts for the music reel.
+  const spoken=new URLSearchParams(location.search).has('voices');
+  const cut=spoken ? 3.5 : 2;
+  const finale=cut*actors.length;
   window.renderCastFrame=t=>{
-    const index=Math.floor(t/2),solo=index<actors.length;
-    const u=t%2/2,focus=actors[index];
+    const index=Math.floor(t/cut),solo=index<actors.length;
+    const u=t%cut/cut,focus=actors[index];
     for(const [i,a] of actors.entries()){
       a.group.visible=!solo||i===index;
       a.pos.set(solo?0:(i-2.5)*.99,0,0);
-      a.rally=t>13.55+i*.095;
+      if(spoken){
+        a.speaking=i===index ? Math.max(0,cut*(1-u)-.28) : 0;
+        a.outburstAt=i===index ? index*cut : -10;
+      }
+      a.rally=t>finale+1.55+i*.095;
       player.copy(a.pos);player.z+=solo?2.3:5.7;player.x=(u-.5)*1.2;
-      animateDeveloper(a,1/24,t,player,t-12.33+.49,null,false);
+      animateDeveloper(a,1/24,t,player,t-finale-.33+.49,null,false);
     }
     if(solo){
       const sign=index%2?1:-1;
@@ -156,7 +178,7 @@ if(new URLSearchParams(location.search).has('frames')){
       camera.position.set(depth*Math.sin(yaw),y+.19,depth*Math.cos(yaw));
       camera.lookAt(0,y,.14);
     }else{
-      camera.position.set(.3*(t-14),1.45,7.36-.16*(t-12));
+      camera.position.set(.3*(t-finale-2),1.45,7.36-.16*(t-finale));
       camera.lookAt(0,.99,0);
     }
     renderer.render(scene,camera);

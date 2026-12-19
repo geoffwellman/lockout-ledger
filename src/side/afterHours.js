@@ -220,7 +220,7 @@ export class AfterHours {
           this.audio.playHydraulicCraneSequence();
         } else this.sendWave(false);
         break;
-      case 'opening': if (this.elapsed > 2.35) this.change('desk'); break;
+      case 'opening': if (this.elapsed > 4.56) this.change('desk'); break;
       case 'summon': if (this.elapsed > 1.42) this.change('ready'); break;
       case 'object': if (this.elapsed > objectTime) this.change('late'); break;
       case 'late':

@@ -646,7 +646,7 @@ async function boot() {
   function queueReaction(actor, signing = false, greeting = false) {
     if (!actor || actor.isVip || record.active || questActive || pleaBusy || dmBusy || world.cinematic) return;
     const now = performance.now();
-    const take = queueLine(actor.variant, signing, greeting);
+    const take = queueLine(actor.voice??actor.variant, signing, greeting);
     nextGreeting = now + 7500;
     greetAt = 0;
     actor.speaking = 0;
@@ -1078,6 +1078,7 @@ async function boot() {
     document.getElementById('telegram-text').textContent = '“Sir, even your engineer has confirmed my suspension.”';
     telegram.hidden = false;
     stampBanner.classList.remove('visible');
+    world.press.reason='letter';
     world.press.start(3.2, () => {
       telegram.hidden = true;
       pleaBusy = false;
@@ -1527,10 +1528,12 @@ async function boot() {
 
     // 0. Check Easter Egg Stations first!
     if (world.isNearJukebox()) {
+      world.thirdPerson.interact(world.jukeboxStation.pos);
       triggerQueueDanceEasterEgg();
       return;
     }
     if (world.isNearThirdPartyCrate()) {
+      world.thirdPerson.interact(world.thirdPartyCrate.pos);
       triggerThirdPartyClientEasterEgg();
       return;
     }
@@ -1552,6 +1555,7 @@ async function boot() {
         );
         return;
       }
+      world.thirdPerson.interact(pod.pos);
       world.triggerCloutPodiumBurst(pod);
       addArtificialClout(pod.gain, pod.title, pod.stuntMsg);
       updatePleaButtonUI();
@@ -1667,6 +1671,7 @@ async function boot() {
       pleaBusy = true;
       const appeal = appealAt(world.playerPos.x);
       chosenModel = appeal.model;
+      world.press.reason='first';
       world.press.file(appeal);
       receiptMeter.style.setProperty('--catch-left', (1 - appeal.end / burnTime) * 100 + '%');
       receiptMeter.style.setProperty('--catch-right', (1 - appeal.start / burnTime) * 100 + '%');
@@ -1703,6 +1708,7 @@ async function boot() {
       pleaBusy = true;
       world.receipt.visible = false;
       audio.playVoice('plea_act2', { bus: 'player' });
+      world.press.reason='billing';
       world.press.plead(instantForTest ? .08 : 3.35, () => {
         pleaBusy = false;
         recordDenial();
@@ -1728,6 +1734,7 @@ async function boot() {
     } else if (act === 3 && collectedShards >= 3) {
       pleaBusy = true;
       audio.playVoice('plea_act3', { bus: 'player' });
+      world.thirdPerson.deliver();
       const beatMs = instantForTest ? 80 : 2100;
 
       setTimeout(() => {
@@ -1766,6 +1773,7 @@ async function boot() {
     } else if (act === 4) {
       pleaBusy = true;
       audio.playVoice('plea_act4', { bus: 'player' });
+      world.press.reason='repeat';
       world.press.plead(instantForTest ? .08 : 2.7, () => {
         pleaBusy = false;
         const exIdx = act4Idx;

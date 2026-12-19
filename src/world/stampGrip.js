@@ -5,8 +5,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const up=new T.Vector3(0,1,0);
 const {smoothstep}=T.MathUtils;
 
-// This rig has one rigid hand joint and no finger bones. Build its closed
-// pose around the actual knob, including a thumb opposing the four fingers.
+// The telescoping wrist needs a mechanical grip fitted to the moving knob.
+// Pivot the four links separately and seat them before the die leaves its bed.
 function closedHand(world,root) {
   const palm=new T.Group();
   root.add(palm);
@@ -17,7 +17,8 @@ function closedHand(world,root) {
   const edge=world.finishes.brass.clone();
   edge.color.setHex(0xce8952);
   const pad=world.finishes.iron;
-  const pieces=new Map([[pad,[]],[gunmetal,[]],[edge,[]]]);
+  const fingers=[];
+  let pieces=new Map([[pad,[]],[gunmetal,[]],[edge,[]]]);
   const block=(m,x,y,z,a,b,c,r,rx=0,rz=0)=>{
     pieces.get(m).push(new RoundedBoxGeometry(a,b,c,2,r).rotateX(rx).rotateZ(rz).translate(x,y,z));
   };
@@ -29,7 +30,9 @@ function closedHand(world,root) {
   block(pad,0,.21,-.058,.665,.31,.56,.13);
   block(gunmetal,-.02,.316,-.08,.69,.18,.5,.085,-.14);
   pieces.get(gunmetal).push(new T.SphereGeometry(.248,16,10).toNonIndexed().translate(-.08,.295,-.258));
+  const palmParts=pieces;
   for(let i=0;i<4;i++){
+    pieces=new Map([[pad,[]],[gunmetal,[]],[edge,[]]]);
     const x=(i-1.5)*.174;
     const outside=Math.abs(i-1.5)-.5;
     const z=.337-.082*outside;
@@ -41,7 +44,28 @@ function closedHand(world,root) {
     axle(x,y-.247,z+.013,.054,.157);
     block(pad,x,y-.312,z-.029,.149,.158,.134,.051,.68);
     block(edge,x,y-.146,z+.071,.098,.05,.016,.007,.31);
+    const finger=new T.Group();
+    finger.position.set(x,y,.09);
+    for(const [material,parts] of pieces){
+      const shape=mergeGeometries(parts);
+      shape.translate(-x,-y,-.09);
+      const link=new T.Mesh(shape,material);
+      link.castShadow=link.receiveShadow=true;
+      finger.add(link);
+      for(const part of parts)part.dispose();
+    }
+    fingers.push(finger);
+    palm.add(finger);
   }
+  pieces=palmParts;
+  palm.flex=(time,reduced)=>{
+    for(let i=0;i<4;i++){
+      const at=time-.036*i;
+      const close=smoothstep(at,-2.58,-2.14)*(1-smoothstep(at,1.04,1.36));
+      const squeeze=smoothstep(time,-.98,-.61)*(1-smoothstep(time,.12,.38));
+      fingers[i].rotation.x=reduced?0:-.57*(1-close)+.052*squeeze;
+    }
+  };
   block(gunmetal,.335,.104,-.132,.204,.344,.26,.082,-.52,.54);
   block(pad,.358,-.016,.038,.174,.17,.286,.07,-.38,-.34);
   axle(.368,.013,-.027,.067,.193);
@@ -89,6 +113,7 @@ export function bindStampGrip(world,root,grip) {
     fist.visible=carrier.visible=holding>0;
     if(hand)hand.scale.copy(restScale).multiplyScalar(1-.995*holding);
     if(!holding)return;
+    fist.flex(time,world.reducedMotion);
     fist.position.copy(grip.position);
     grip.parent.localToWorld(fist.position);
     grip.getWorldQuaternion(fist.quaternion);

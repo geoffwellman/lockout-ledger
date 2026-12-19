@@ -1,3 +1,4 @@
+import {sealBarricade} from './sealBarricade.js';
 import {loadPetitioner} from '../world/petitioner.js';
 import {loadBoxer} from './boxer.js';
 import {createTornTerms} from './tornTerms.js';
@@ -74,7 +75,9 @@ function posePetitioner(hero,run,beat,reduced,bounce,hurt) {
   const {stage,elapsed:t,steps,lane,visualLane}=run;
   const scan=steps<8;
   const freeze=scan && run.signal==='STOP';
-  const swing=reduced ? 0 : bounce*(steps%2 ? 1 : -1);
+  const crossing=stage==='opening' && !reduced;
+  const distance=hero.root.position.z-.48;
+  const swing=crossing ? Math.sin(distance*3.74) : reduced ? 0 : bounce*(steps%2 ? 1 : -1);
   const glance=reduced ? 0 : T.MathUtils.clamp(lane-visualLane,-1,1);
   const sidestep=Math.sin(Math.min(1,Math.abs(glance))*pi);
   const paid=stage==='paid' && !reduced ? Math.sin(pi*smooth(t,0,.48)) : 0;
@@ -85,13 +88,21 @@ function posePetitioner(hero,run,beat,reduced,bounce,hurt) {
   for(let i=0;i<2;i++){
     const step=i ? swing : -swing;
     const lift=(i ? glance<0 : glance>0) ? .105*sidestep : 0;
-    placeFoot(pose,legs[i],.17*step,drop+lift+.14*Math.max(0,step));
+    if(crossing){
+      // Plant the foot through the front half of each distance-driven step.
+      const u=(-distance/1.68+i*.5+.22)%1;
+      const gait=smooth(-distance,0,.4)*(1-smooth(-distance,9.55,10.06));
+      const air=Math.max(0,(u-.4)/.6);
+      const advance=u<.4 ? .5-u/.4 : smooth(air,0,1)-.5;
+      placeFoot(pose,legs[i],gait*.58*advance,drop+gait*.147*Math.sin(pi*air));
+    }else placeFoot(pose,legs[i],.17*step,drop+lift+.14*Math.max(0,step));
   }
   pose('Waist',pitch,.12*swing,-.14*glance);
   pose('Head',-.08-.11*Number(freeze)-.21*paid+.37*miss+.04*Math.sin(beat*3),
     .27*Math.sin(beat*1.68)+.5*glance,.075*swing);
   const lift=.11+.035*Math.sin(beat*3)+.54*paid+.42*hurt+(freeze ? .17 : 0);
   carry(lift,-pitch-.22*paid);
+  hero.coat?.(pitch,.12*swing,beat,.43*bounce,0,reduced);
 }
 
 function makeDisguise(scene,world) {
@@ -768,6 +779,7 @@ export function createChamber(world) {
   scene.add(fragments);
   const court=group(scene);
   const tear=createTornTerms(court);
+  const shatter=sealBarricade(court);
   let boxer,petitioner;
   const catchPoint=new T.Vector3();
   loadPetitioner(world.assets).then(actor=>{
@@ -819,6 +831,7 @@ export function createChamber(world) {
     const opening=stage==='opening';
     const after=arena||stage==='desk'||stage==='summon'||stage==='won';
     const door=stage==='door'||opening;
+    const walk=opening && !reduced ? smooth(t,.61,4.49) : 0;
     const reveal=stage==='summon' && !reduced ? smooth(t,.38,1.36) : arena ? 1 : 0;
     const strike=stage==='strike';
     const defeat=strike && hits===3 && !reduced ? smooth(t,.83,1.53) : 0;
@@ -831,6 +844,7 @@ export function createChamber(world) {
     const victory=boxer && strike && hits===3 ? t : -1;
     if(hero.rim)hero.rim.value=arena ? 1.22 : 0;
     if(arena) {
+      shatter(run,reduced);
       poseFighter(hero,run,reduced);
       tear(victory,hero.rightGrip,hero.leftGrip,reduced);
       facing=hero.root.rotation.y;
@@ -842,7 +856,11 @@ export function createChamber(world) {
       facing=reduced ? goalYaw : T.MathUtils.damp(facing,goalYaw,10,dt);
       hero.root.scale.setScalar(hero===petitioner ? 1.16 : 1);
       hero.root.position.set(2*(reduced ? lane : run.visualLane),0,targetZ+.26*recoilStep);
-      hero.root.rotation.y=facing;
+      if(opening && !reduced){
+        hero.root.position.z=.48-10.06*walk;
+        hero.root.position.x=.42*Math.sin(walk*pi);
+      }
+      hero.root.rotation.y=opening&&!reduced ? pi*smooth(t,.18,.85) : facing;
       hero.body.position.set(0,.028*Math.sin(beat*4)+.13*bounce,0);
       hero.body.rotation.z=.12*bounce*(steps%2 ? 1 : -1)+hurt*.42;
       if (hero.rig?.carry) {
@@ -879,7 +897,7 @@ export function createChamber(world) {
     vault.number.visible=door;
     vault.paid.visible=!scan && !door;
     room.desk.visible=after||opening;
-    room.desk.position.z=-6-(opening&&!reduced ? 5.8*(1-smooth(t,1.27,2.31)) : 0);
+    room.desk.position.z=opening&&!reduced ? -12.35 : -6;
     room.desk.position.y=-2.98*reveal*(1-defeat);
     room.bell.scale.y=stage==='summon' ? .76-.31*Math.sin(t*22)*Math.exp(-4*t) : .76;
     const theme=arena?'arena':scan?'scan':door?'door':!after?'billing':stage==='won'?'won':stage==='desk'?'desk':'terms';
@@ -1109,7 +1127,11 @@ export function createChamber(world) {
       camera.fov=T.MathUtils.lerp(camera.fov,46+27*portrait,close);
       camera.position.set(focus,T.MathUtils.lerp(3.35+2.3*portrait,2.25,close),
         T.MathUtils.lerp(12.8-1.55*trackZoom-.41*recoil,7.4,close));
-      camera.lookAt(focus,2.14-.38*close,0);
+      // Swing past the defeated Terms, then punch in on the actual rip.
+      const rip=close*smooth(victory,1.1,1.45)*(1-smooth(victory,1.57,2.36));
+      camera.position.x+=close*(1.66-2.74*smooth(victory,.78,2.89));
+      camera.position.z-=rip*.97;
+      camera.lookAt(focus,2.14-.38*close+.21*rip,0);
       camera.updateProjectionMatrix();
       previousTime=time;
       return;
@@ -1123,6 +1145,13 @@ export function createChamber(world) {
     previousTime=time;
     camera.position.set(0,4.18+reveal*.42-.98*framing,10.24-push);
     camera.lookAt(0,1.65+reveal*.38-.025*framing,-3.6);
+    if(opening&&!reduced){
+      const follow=smooth(t,.27,1.42);
+      camera.position.z-=follow*(5.75+9.74*walk);
+      camera.position.x=follow*(1.24-.86*walk);
+      camera.position.y=T.MathUtils.lerp(camera.position.y,1.74,follow);
+      camera.lookAt(0,1.65,-3.6-9.14*walk);
+    }
     camera.updateProjectionMatrix();
   }
   return {scene,camera,pose};

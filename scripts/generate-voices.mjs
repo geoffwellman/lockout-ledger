@@ -216,9 +216,10 @@ async function generateClip(apiKey, item, force = false) {
 // Explicit --queue opt-in so the ordinary refresh never spends credits on
 // the additional lines. Each role stays with its recorded greeting performer.
 function queueScript() {
-  const cast=[VOICES.oliver,VOICES.whisper_f,VOICES.whisper_m,VOICES.influencer];
+  const cast=[VOICES.oliver,VOICES.whisper_f,VOICES.whisper_m,VOICES.influencer,
+    'Xb7hH8MSUJpSbSDYk0k2','nPczCjzI2devNBz1zQrb'];
   return scripts.flatMap(({lines,signed},variant)=>[...lines,signed].map((text,i)=>({
-    id:queueClipId(variant,i),voice:cast[variant],text,stability:[.53,.32,.41,.37][variant]
+    id:queueClipId(variant,i),voice:cast[variant],text,stability:[.53,.32,.41,.37,.46,.31][variant]
   })));
 }
 

@@ -1,3 +1,7 @@
+import { curtainCall } from './finale.js';
+import { pipework } from './pipework.js';
+import { inspection, pressureLines } from './inspection.js';
+import { bootShadows } from './grounding.js';
 import {skirtPost} from './aisle.js';
 import { Stride } from './stride.js';
 import { ThirdPerson } from './thirdPerson.js';
@@ -69,6 +73,7 @@ const BARRIER_SHADER = {
     uniform float uTime;
     uniform float uPulse;
     uniform float uVipMode;
+    uniform float uFocus;
     varying vec2 vUv;
     varying vec3 vNormal;
     varying vec3 vViewPos;
@@ -102,6 +107,9 @@ const BARRIER_SHADER = {
       float alpha = (.012 + fresnel*.08 + edge*.26 + falloff*(scan*.05 + grid*.13))*.24;
       alpha += alert*(edge*.32 + grid*falloff*.09 + smoothstep(.2,1.6,radius)*
                       (grid*(.47*wake + .26*crest) + .052*crest));
+      // Let the alert travel along the perimeter without masking the grip.
+      float sightline = 1. - smoothstep(1.45,4.1,abs(offset.x));
+      alpha *= 1. - .78*uFocus*sightline;
       gl_FragColor = vec4(field, alpha * (1.0 - .55*uVipMode));
     }
   `
@@ -199,6 +207,7 @@ export class WorkhouseWorld {
     this.buildEnvironmentMap();
     this.lightMaterials = hallMaterials(this.scene.environment, this.pulse);
     this.buildRationHall();
+    this.leaks=pipework(this);
     this.buildDispensaryAndModelShrines();
     this.buildRationOverseerAndHydraulicCrane();
     this.archiveLights=furnish(this,bays);
@@ -208,6 +217,8 @@ export class WorkhouseWorld {
     this.updatePost = postalProps(this);
     this.press = new DenialPress(this);
     this.drivePress=hydraulics(this);
+    this.inspect=inspection(this);
+    this.flexLines=pressureLines(this);
     this.contactShade = new THREE.MeshBasicMaterial({
       color:0x140d0a,map:this.makeRadialGlowTexture('#ffffff'),transparent:true,
       opacity:.94,depthWrite:false
@@ -238,6 +249,7 @@ export class WorkhouseWorld {
     this.scene.add(this.camera);
     this.lightMaterials(this.scene);
     this.thirdPerson = new ThirdPerson(this);
+    this.groundCast = bootShadows(this);
     signwrite(this.wallFinish,this.mobile);
 
     this.quality=new HallQuality(this);
@@ -572,6 +584,7 @@ export class WorkhouseWorld {
     rearWall.position.set(0, hallH / 2, 66.2);
     rearWall.rotation.y = Math.PI;
     this.scene.add(rearWall);
+    this.rearWall=rearWall;
     this.hatch=buildTrapdoor(this);
     this.tickExit=buildExitGate(this,MODEL_YAW.overseer);
 
@@ -788,6 +801,7 @@ export class WorkhouseWorld {
     this.barrierUniforms = {
       uTime: { value: 0 },
       uPulse: this.pulse,
+      uFocus: { value: 0 },
       uVipMode: { value: 0 }
     };
     const barrierMat = new THREE.ShaderMaterial({
@@ -1066,14 +1080,19 @@ export class WorkhouseWorld {
 
     // Aligned Crimson Optical Visor Slit right under top-hat brim
     this.visorMat = new THREE.MeshBasicMaterial({ color: 0xff1e2d });
-    this.visorSlit = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.065, 0.14), this.visorMat);
-    this.visorSlit.position.set(0, 5.28, 0.49);
+    this.visorSlit = new THREE.Mesh(new THREE.BoxGeometry(.425,.056,.031), this.visorMat);
+    this.visorSlit.position.set(0,5.303,.44);
 
     this.eyeGlow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: this.makeRadialGlowTexture('#ff2812'), blending: THREE.AdditiveBlending,
       depthWrite: false, opacity:.78
     }));
-    this.eyeGlow.position.set(0,5.28,.9);
+    this.eyeGlow.position.set(0,5.303,.55);
+    // Track the visitor along the red slit before the heavier skull turns.
+    this.scanner=new THREE.Mesh(new THREE.BoxGeometry(.057,.048,.011),
+      new THREE.MeshBasicMaterial({color:0xffcaaa,toneMapped:false}));
+    this.scanner.position.z=.022;
+    this.visorSlit.add(this.scanner);
     const optics = new THREE.Group();
     this.overseerBodyPivot.add(optics);
     optics.add(this.visorSlit, this.eyeGlow);
@@ -1291,6 +1310,7 @@ export class WorkhouseWorld {
     actor.skin=skin;
     actor.detail=this.assets.queueSkins.get(skin.geometry);
     actor.cast=name;
+    actor.voice=rig.profile.voice;
     return true;
   }
 
@@ -1376,6 +1396,7 @@ export class WorkhouseWorld {
         g.add(shade);
         this.lightMaterials(g);
         const actor={
+          row:z, lineStep:0,
           group: g, detail:this.assets.queueSkins.get(skin?.geometry),
           bodyPivot, glow, variant, height, skin, shade,
           rig,
@@ -1579,6 +1600,8 @@ export class WorkhouseWorld {
 
   collectShard(shard, callbacks, outcome) {
     if (shard.collected) return;
+    if(outcome)this.thirdPerson.catchAge=0;
+    else this.thirdPerson.interact(shard.pos);
     shard.collected = true;
     shard.group.visible = false;
     this.audio.playShardChime(shard.index);
@@ -1784,6 +1807,9 @@ export class WorkhouseWorld {
     this.visorFlash = 1.0;
     this.overseerRecoil = 1.0;
     this.queueReaction=0;
+    for(const actor of this.orphans){
+      if(actor.row!=null)actor.lineStep=Math.min(2,actor.lineStep+1);
+    }
     this.shakeAmount = 0.42;
     this.velZ = knockbackStrength;
   }
@@ -1854,6 +1880,7 @@ export class WorkhouseWorld {
     const shot = this.rejecting;
     const beat = this.press.time ?? 0;
     const focus = shot ? THREE.MathUtils.smoothstep(beat,-2.66,-1.62) * (1-THREE.MathUtils.smoothstep(beat,.92,1.64)) : 0;
+    this.barrierUniforms.uFocus.value = focus;
     this.barrierUniforms.uTime.value = this.reducedMotion ? 0 : timeSec;
     this.pulse.value = Math.min(1, this.pulse.value + dt);
 
@@ -1975,13 +2002,30 @@ export class WorkhouseWorld {
       this.playerPos.z
     );
     this.camera.rotation.order = 'YXZ';
-    const aim = Math.atan2(this.playerPos.x, this.playerPos.z + 17.4);
+    // Follow the working hand on its way up. Settle square to the tray
+    // for the drop, then recoil once, in time with the press spring.
+    if (focus && !this.reducedMotion) {
+      const lift=THREE.MathUtils.smoothstep(beat,-1.58,-.58);
+      const settle=THREE.MathUtils.smoothstep(beat,-.51,.035);
+      const travel=THREE.MathUtils.smoothstep(beat,-1.45,-.025);
+      const recoil=beat<0 ? 0 : .24*(1-Math.exp(-beat*44))*Math.exp(-beat*5);
+      const dolly=focus*(.51*travel-recoil)*(this.camera.aspect<.85 ? .37 : 1);
+      const yaw=Math.atan2(this.playerPos.x,this.playerPos.z+17.4);
+      const slide=-.32*lift*(1-settle);
+      this.camera.position.x+=slide*Math.cos(yaw)-dolly*Math.sin(yaw);
+      this.camera.position.z-=slide*Math.sin(yaw)+dolly*Math.cos(yaw);
+      this.camera.position.y+=.087*lift*(1-settle)-.24*recoil;
+    }
+    const aim = Math.atan2(this.camera.position.x, this.camera.position.z + 17.4);
     const turn = aim - this.yaw;
     this.camera.rotation.y = this.yaw + focus*Math.atan2(Math.sin(turn),Math.cos(turn));
     const lookDown = THREE.MathUtils.smoothstep(beat,-.65,.22);
     this.camera.rotation.x = THREE.MathUtils.lerp(this.pitch, .29 - lookDown*.235, focus);
     if (!this.reducedMotion && (shot || this.camera.fov !== 68)) {
-      this.camera.fov = 68 - focus * (this.camera.aspect < .8 ? 4 : 12);
+      // Open the frame a little before contact so both the hat and die
+      // fit while the player is still right against the counter.
+      const clearance=THREE.MathUtils.smoothstep(beat,-.35,0)*(1-THREE.MathUtils.smoothstep(beat,.08,.48));
+      this.camera.fov = 68 - focus * (this.camera.aspect < .8 ? 4 : 12-3.6*clearance);
       this.camera.updateProjectionMatrix();
     }
 
@@ -2026,6 +2070,7 @@ export class WorkhouseWorld {
     dust.height.value = this.canvas.height;
 
     this.animateGrates(drift);
+    this.leaks(drift);
     for (const sp of this.steamPuffs) {
       sp.sprite.visible=!this.vipCarpetGroup.visible;
       const cycle = ((drift * 0.42 + sp.offset) % 2.4) / 2.4;
@@ -2258,6 +2303,7 @@ export class WorkhouseWorld {
     animateOverseer(this,dt,timeSec,focus);
     this.press.pose();
     this.drivePress();
+    this.flexLines();
 
     // 9. Distance-Faded Fellow Developer Placards + Skeletal Idle/Dance + [F] Highlight Ring
     let closestOrphan = null;
@@ -2277,10 +2323,36 @@ export class WorkhouseWorld {
       if (this.rallyTime > 7) this.rallyTime = -1;
     }
     for (const o of this.orphans) {
+      // Each rejection releases one notch of the queue. Move the
+      // collision centre, voice source and inspector along with the feet.
+      if(o.lineStep && !this.reducedMotion){
+        const age=(this.queueReaction??6)-1.68-(o.row+15)*.028;
+        const l=THREE.MathUtils.smoothstep(age,0,.4);
+        const r=THREE.MathUtils.smoothstep(age,.37,.8);
+        o.group.position.z=o.pos.z=o.row-.34*(o.lineStep-1+.5*(l+r));
+        o.shuffle=(l-r);
+      }
+      const march=this.verdict.march;
+      if(!o.isVip && march>=0 && this.verdict.escape<0){
+        // Stage the moving crowd independently of saved collision positions.
+        const t=Math.max(0,march-.011*(o.row+15));
+        const lane=1.02+.96*(Math.round(o.phase/.85/2)%2);
+        const side=Math.sign(o.pos.x);
+        const surge=THREE.MathUtils.smoothstep(t,0,1.15);
+        o.group.position.x=THREE.MathUtils.lerp(o.pos.x,side*lane,surge);
+        o.group.position.z=Math.max(-15.5,o.pos.z-3.25*t);
+        o.group.rotation.y=side*Math.PI+side*.48*(1-surge);
+        o.march=t;
+      }else if(o.march!=null){
+        o.group.position.set(o.pos.x,0,o.pos.z);
+        o.group.rotation.y=o.baseYaw;
+        o.march=null;
+      }
       const x = o.pos.x-this.playerPos.x, z = o.pos.z-this.playerPos.z;
       const d2 = x*x+z*z;
       const ahead = -x*Math.sin(this.camera.rotation.y)-z*Math.cos(this.camera.rotation.y);
       o.group.visible = ahead > -2 && d2 < (this.mobile || this.quality.mode==='low' ? 26*26 : 42*42);
+      if(o.march!=null)o.group.visible=true;
       if (showReports && ahead > 3.8 && d2 < 11*11) {
         o.cardDistance = d2;
         visibleCards.push(o);
@@ -2329,7 +2401,7 @@ export class WorkhouseWorld {
         }
         // Send a wave of raised petitions from the counter to the rear.
         const delay = this.reducedMotion ? 0 : (o.pos.z+15)*.035;
-        o.rally = this.rallyTime >= delay && this.rallyTime < delay+4.6;
+        o.rally = o.march!=null || (this.rallyTime >= delay && this.rallyTime < delay+4.6);
         animateDeveloper(o,dt,timeSec,this.playerPos,this.queueReaction,this.danceBeat,this.reducedMotion);
       }
       const show = visibleCards.includes(o);
@@ -2362,7 +2434,10 @@ export class WorkhouseWorld {
     callbacks?.onNearbyOrphan?.(closestOrphan, closestOrphanObj);
 
     this.archiveLights(timeSec);
-    this.thirdPerson.frame(this,dt,timeSec);
+    this.thirdPerson.frame(this,dt,timeSec,closestOrphanObj?.pos);
+    curtainCall(this,timeSec);
+    this.inspect();
+    this.groundCast();
     this.hatch.frame(dt,moving);
     this.moveSun(this.camera.position.z);
     this.composer.render();

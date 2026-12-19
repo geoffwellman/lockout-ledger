@@ -93,6 +93,10 @@ export function polishFloor(shader) {
       float shadow=max(1.-smoothstep(.15,.33+.035*small,foot),
         .83*(1.-smoothstep(.055,.122+.021*small,max(edge,ends))));
       diffuseColor.rgb*=1.-.81*shadow;
+      // Thin tracks in the lane and puddles below leaking pressure valves.
+      float runoff=abs(abs(uv.x)-7.21);
+      wet=max(wet,.86*(1.-smoothstep(.11,.67,runoff+.13*small)));
+      wet=max(wet,.58*(1.-smoothstep(.1,.88,abs(uv.x+.67*sin(uv.y*1.38))+.14*small)));
       wet*=1.-shadow;
       roughnessFactor=mix(roughnessFactor,.26,wet);
       diffuseColor.rgb*=mix(1.,.47,wet);
@@ -126,8 +130,8 @@ export const floorMirror = /* glsl */ `
     vec3 bounce=reflect(ray,normalize(vec3(.005*ripple,1.,.007*sin(uv.x*11.+uv.y*8.))));
     vec3 dir=bounce*mat3(eye);
     float high=0.,low=0.;
-    for(int i=1;i<=9;i++){
-      high=float(i*i)*.239;
+    for(int i=1;i<=13;i++){
+      high=float(i*i)*.119;
       vec3 q=p+dir*high;
       vec2 lookup=screenUV(q);
       if(q.z>-.55||any(greaterThan(abs(lookup-.5),vec2(.5))))return vec3(0.);
@@ -143,7 +147,7 @@ export const floorMirror = /* glsl */ `
         float gap=positionAt(st).z-hit.z;
         float confidence=(1.-smoothstep(.26,.72,gap))*(1.-smoothstep(.42,.50,max(abs(st.x-.5),abs(st.y-.5))));
         float fresnel=pow(1.-clamp(bounce.y,0.,1.),3.);
-        return min(texture2D(tDiffuse,st).rgb,vec3(1.4))*confidence*(.06+.48*fresnel)*wet;
+        return min(texture2D(tDiffuse,st).rgb,vec3(1.4))*confidence*(.11+.58*fresnel)*wet;
       }
       low=high;
     }

@@ -7,15 +7,15 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 const {clamp}=T.MathUtils;
 const V=T.Vector3,Q=T.Quaternion;
 
-// The audio index stays within the four recorded roles. The cast and the
-// reports are independent so no appearance is inferred from a real handle.
+// Motion families are independent of the six recorded voices. Neither is
+// inferred from the person who submitted the report.
 export const cast={
-  foil:  {height:1.61,voice:3,prop:'bowl',lean:.24},
-  clerk: {height:1.91,voice:3,prop:'receipt',lean:-.025,chin:.6},
-  audio: {height:1.82,voice:1,prop:'laptop',lean:.08,chin:-.18},
-  rack:  {height:1.87,voice:2,prop:'drives',lean:.17},
-  audit: {height:1.98,voice:0,prop:'warrant',lean:-.04,chin:.11},
-  patch: {height:1.73,voice:2,prop:'slate',lean:.04,chin:-.09},
+  foil:  {height:1.61,motion:3,voice:4,prop:'bowl',lean:.24},
+  clerk: {height:1.91,motion:3,voice:3,prop:'receipt',lean:-.025,chin:.6},
+  audio: {height:1.82,motion:1,voice:5,prop:'laptop',lean:.08,chin:-.18},
+  rack:  {height:1.87,motion:2,voice:2,prop:'drives',lean:.17},
+  audit: {height:1.98,motion:0,voice:0,prop:'warrant',lean:-.04,chin:.11},
+  patch: {height:1.73,motion:2,voice:1,prop:'slate',lean:.04,chin:-.09},
   revoked:{height:1.83,voice:0,prop:'bowl',lean:.08}
 };
 // Stagger repeats across the aisle. The fourth pair stands near the desk.
@@ -24,7 +24,7 @@ const pairs=['audit audio','rack foil','clerk patch','audio audit',
   'patch clerk','foil rack','clerk patch','audit audio'];
 export function queueSlot(i){
   const name=pairs[i>>1].split(' ')[i%2], profile=cast[name];
-  return {name,variant:profile.voice,height:profile.height+.035*Math.sin(i*2.73)};
+  return {name,variant:profile.motion,height:profile.height+.035*Math.sin(i*2.73)};
 }
 
 const items=new Map();
@@ -111,6 +111,22 @@ function equipment(assets,kind){
       new T.MeshStandardMaterial({map,roughness:.87,emissiveMap:map,emissive:slate?0x88bacc:0x000000}));
     face.position.z=slate?.011:.003;
     root.add(face);
+    if(receipt){
+      // A continuous roll folds back towards the counter at the bottom.
+      const sheet=new T.PlaneGeometry(w,.77,2,36);
+      const v=sheet.attributes.position;
+      for(let i=0;i<v.count;i++){
+        const t=.5-v.getY(i)/.77;
+        const curl=Math.max(0,t-.69)*11;
+        v.setY(i,-.75*Math.min(.69,t)-.068*Math.sin(curl));
+        v.setZ(i,.023*Math.sin(t*14)+.068*(1-Math.cos(curl)));
+      }
+      sheet.computeVertexNormals();
+      const paper=map.clone();
+      paper.wrapT=T.RepeatWrapping;paper.repeat.y=2;
+      const roll=new T.Mesh(sheet,new T.MeshStandardMaterial({map:paper,side:T.DoubleSide,roughness:.94}));
+      roll.name='Feed';roll.position.y=-h/2;root.add(roll);
+    }
   }
   items.set(kind,root);
   return root;
@@ -129,7 +145,7 @@ function arm(bones,side,s,origin){
   const palm=at('HandMiddle1')?position(at('HandMiddle1')).sub(position(hand)).normalize():v.clone();
   const line=new V(),elbow=new V(),fore=new V(),grip=new V(),q=new Q(),r=new Q();
   const apply=(j,delta)=>j.bone.quaternion.copy(j.fromRest).multiply(delta).multiply(j.axes);
-  return (x,y,z,curl)=>{
+  return (x,y,z,curl,up=.09,forward=1)=>{
     line.set(s*x,y,z).sub(start);
     const d=clamp(line.length(),Math.abs(a-b)+.001,a+b-.001);
     line.normalize();
@@ -141,7 +157,7 @@ function arm(bones,side,s,origin){
     apply(upper,q.setFromUnitVectors(u,elbow.normalize()));
     r.setFromUnitVectors(v,fore);
     apply(lower,q.invert().multiply(r));
-    grip.set(-s*curl,.09,1).normalize();
+    grip.set(-s*curl,up,forward).normalize();
     apply(hand,q.setFromUnitVectors(palm,grip).premultiply(r.invert()));
   };
 }
@@ -168,13 +184,23 @@ export function bindCast(assets,model,name,height){
   const scale=height/1.8;
   rig.profile=cast[name];
   rig.equipment=item;
-  rig.present=(lift,pitch,ask,read,twitch,listen,beat)=>{
+  const feed=item.getObjectByName('Feed');
+  const ear=new V(),head=bones.Head.bone;
+  const headOffset=new V(-.147,.034,0).multiplyScalar(scale).applyQuaternion(bones.Head.axes.clone().invert())
+    .divideScalar(head.getWorldScale(new V()).x);
+  rig.present=(lift,pitch,ask,read,twitch,listen,beat,time=0,activity=0)=>{
+    const habit=activity*read;
+    const tremor=activity*(.004*Math.sin(time*28)+.002*Math.sin(time*39));
     let y=-.235,z=.337,tilt=.21,roll=0;
     switch(prop){
-      case 'bowl': z+=.074*ask; tilt=-.84*pitch; break;
-      case 'receipt': y+=.052;roll=.09*beat+.13*twitch;tilt=.39*read;break;
-      case 'laptop': y+=.075;z-=.066;tilt=.05;break;
-      case 'drives': y+=.041;z+=.045;tilt=-.5*pitch;break;
+      case 'bowl': z+=.105*ask; y+=tremor; roll=tremor*5; tilt=-.84*pitch; break;
+      case 'receipt':
+        y+=.052;roll=.09*beat+.13*twitch;tilt=.25*read;
+        feed.scale.y=.16+.84*T.MathUtils.smoothstep(read,.03,.96);
+        feed.rotation.x=-tilt-.12+.07*beat;
+        break;
+      case 'laptop': y+=.075;z-=.066+.026*habit;tilt=.05;roll=-.093*habit;break;
+      case 'drives': y+=.041-.045*habit+tremor;z+=.045-.035*habit;tilt=-.5*pitch;roll=.05*beat;break;
       case 'warrant': y+=.047;z+=.048*listen;tilt=.11;break;
       case 'slate': y+=.036;z-=.023*read;tilt=.62*read+.16;roll=-.1*read;break;
     }
@@ -186,7 +212,25 @@ export function bindCast(assets,model,name,height){
     item.rotation.set(tilt,0,roll);
     const dy=prop==='drives'?-.048:prop==='bowl'?-.016:0;
     left(width,y+dy+roll*width,z-.092,.34);
-    right(width,y+dy-roll*width,z-.092,.34);
+    const rest=y+dy-roll*width;
+    if(prop==='laptop' && habit<=.05 && activity>0){
+      // Hammer refresh in bursts between lifting a hand to the headset.
+      const key=activity*(1-T.MathUtils.smoothstep(habit,0,.05));
+      const tap=.5+.5*Math.sin(time*37);
+      right(width-key*(.087+.032*Math.cos(time*7)),rest+key*(.045+.033*tap),z-.092+.065*key,.34+key,.09,1-key);
+    }else if(prop==='laptop' && habit>.001){
+      // The ear follows the animated skull, including the turn towards a visitor.
+      ear.copy(headOffset);mount.worldToLocal(head.localToWorld(ear));
+      const mix=T.MathUtils.smoothstep(habit,.05,.74);
+      const arc=Math.sin(Math.PI*mix);
+      right(T.MathUtils.lerp(width,-ear.x+.032,mix)+.11*arc,
+        T.MathUtils.lerp(rest,ear.y-.139,mix),T.MathUtils.lerp(z-.092,ear.z+.042,mix)+.12*arc,
+        .34,mix+.09,1-1.33*mix);
+    }else if(prop==='slate'){
+      const tap=.5+.5*Math.sin(time*24);
+      right(width-.052*habit,rest+habit*(.044+.022*Math.sin(time*8)),
+        z-.092+habit*(.082+.03*tap),.34+habit*1.5,.09,1-1.2*habit);
+    }else right(width,rest,z-.092,.34);
   };
   rig.present(0,0,0,0,0,0,0);
   return rig;

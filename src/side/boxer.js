@@ -1,3 +1,4 @@
+import {arenaRig,combatTracks,fightMantle} from './arenaRig.js';
 import {badge} from '../world/incognitoBadge.js';
 import * as T from 'three';
 import {captureSkeletonRig} from '../world/characterRig.js';
@@ -24,23 +25,26 @@ function bindClips(rig,animations) {
 }
 
 export async function loadBoxer(assets) {
-  const gltf=await assets.gltfLoader.loadAsync(assets.manifest.models.incognito_boxer || '/assets/models/incognito_boxer.glb');
-  assets.models.incognito_boxer=gltf.scene;
-  const model=assets.instantiate('incognito_boxer',1.83,{alignBottom:true,rotY:-Math.PI/2+.31});
-  const rig=captureSkeletonRig(model);
-  bindLegs(model,rig);
+  const hero=!!assets.models.revoked;
+  const gltf=hero?null:await assets.gltfLoader.loadAsync(assets.manifest.models.incognito_boxer || '/assets/models/incognito_boxer.glb');
+  if(gltf)assets.models.incognito_boxer=gltf.scene;
+  const model=assets.instantiate(hero?'revoked':'incognito_boxer',1.83,{alignBottom:true,rotY:-Math.PI/2+(hero?0:.31)});
+  const rig=hero?arenaRig(model):captureSkeletonRig(model);
+  if(!hero)bindLegs(model,rig);
   // The rear boot points outwards in the generated A-pose.
   rig.legs[1].toeYaw=.36;
   const {pose,bones}=rig;
-  const clip=bindClips(rig,gltf.animations);
+  const clip=hero?combatTracks(rig):bindClips(rig,gltf.animations);
   const root=new T.Group(), body=new T.Group();
   root.add(body);
   body.add(model);
+  const coat=hero?fightMantle(root,body):null;
   model.traverse(n=>{
     if(!n.isSkinnedMesh)return;
     n.castShadow=n.receiveShadow=true;
+    n.material=n.material.clone();
     n.material.envMapIntensity=.52;
-    n.material.metalness=.62;
+    n.material.metalness=hero ? .16 : .62;
     n.material.color.multiplyScalar(1.15);
     n.material.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -75,9 +79,12 @@ export async function loadBoxer(assets) {
     const draw=!rush ? 0 : stage==='roll' ? ease(t,.14,.55) :
       stage==='object' || stage==='hit' || stage==='lost' ? 1-ease(t,.05,.4) :
       counter ? 1-ease(run.objectElapsed+t,.05,.4) : 0;
-    root.rotation.y=1.02*(1-turn);
-    const pitch=.105+lean+.16*jump+.13*landing+.16*strike+.88*duck-.48*hurt;
-    const twist=-.17+.17*sway+(jab ? -.27 : .57)*strike-.11*guard;
+    root.rotation.y=(hero?1.26:1.02)*(1-turn);
+    body.rotation.z-=.18*dash*fight.dashDir+.14*hurt;
+    const slip=(reduced?0:.17)*dash*fight.dashDir;
+    const pitch=.105+slip+lean+.16*jump+.13*landing+.16*strike+.88*duck-.48*hurt;
+    const twist=-.17-.42*hurt+.27*dash*fight.dashDir+.17*sway+(jab ? -.27 : .57)*strike-.11*guard;
+    coat?.(pitch,twist*(1-turn),beat,Math.min(1,.44*gait+.71*dash+.42*jump+.5*strike),duck,reduced);
     pose('Waist',pitch-.14*turn,twist*(1-turn),.04*sway+.054*strike);
     pose('Head',-.16-.76*pitch+.63*lost+.026*Math.sin(beat*3)+turn*.13,
       (.27-twist*.74)*(1-turn),-.042*sway);
@@ -91,6 +98,16 @@ export async function loadBoxer(assets) {
     if(counter){
       clip(jab?'Jab':'Cross',reduced ? .17 : t);
       if(final)clip('Victory',t,ease(t,.45,.62));
+    }
+    if(hero){
+      const guardCurl=.83-.51*turn;
+      for(const side of ['Left','Right']){
+        for(const finger of ['Index','Middle','Ring','Pinky']){
+          const name='mixamorig'+side+'Hand'+finger;
+          pose(name+'1',-.55*guardCurl,0,(side==='Left'?-1:1)*.51*guardCurl);
+          pose(name+'2',-.68*guardCurl,0,(side==='Left'?-1:1)*.67*guardCurl);
+        }
+      }
     }
     glove('R_',rightGrip);
     glove('L_',leftGrip);

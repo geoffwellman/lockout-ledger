@@ -1,3 +1,4 @@
+import {arenaRig,fightMantle} from '../side/arenaRig.js';
 import * as T from 'three';
 import {captureSkeletonRig} from './characterRig.js';
 import {bindLegs} from './queueActors.js';
@@ -41,21 +42,24 @@ function bindArm(bones,side,sign) {
 // A matched report and the basement may request the same model concurrently.
 // Share the download and geometry, never the animated skeleton or materials.
 export async function loadPetitioner(assets) {
-  const id='incognito_petitioner';
-  assets.petitionerLoad ??= assets.gltfLoader.loadAsync(assets.manifest.models[id] || '/assets/models/'+id+'.glb')
-    .then(gltf=>assets.models[id]=gltf.scene)
-    .catch(error=>{assets.petitionerLoad=null; throw error;});
-  await assets.petitionerLoad;
+  const hero=!!assets.models.revoked;
+  const id=hero?'revoked':'incognito_petitioner';
+  if(!hero){
+    assets.petitionerLoad ??= assets.gltfLoader.loadAsync(assets.manifest.models[id] || '/assets/models/'+id+'.glb')
+      .then(gltf=>assets.models[id]=gltf.scene)
+      .catch(error=>{assets.petitionerLoad=null; throw error;});
+    await assets.petitionerLoad;
+  }
   const model=assets.instantiate(id,1.83,{alignBottom:true,rotY:-Math.PI/2});
-  const rig=captureSkeletonRig(model);
-  bindLegs(model,rig);
+  const rig=hero?arenaRig(model):captureSkeletonRig(model);
+  if(!hero)bindLegs(model,rig);
   const {bones}=rig;
   const left=bindArm(bones,'L_',1), right=bindArm(bones,'R_',-1);
   model.traverse(n=>{
     if(!n.isSkinnedMesh)return;
     n.castShadow=n.receiveShadow=true;
     n.material=n.material.clone();
-    n.material.metalness=.58;
+    n.material.metalness=hero ? .15 : .58;
     n.material.color.multiplyScalar(1.16);
   });
   const chest=bones.Spine02;
@@ -82,5 +86,5 @@ export async function loadPetitioner(assets) {
   const root=new T.Group(),body=new T.Group();
   root.add(body);
   body.add(model);
-  return {root,body,rig,bowl};
+  return {root,body,rig,bowl,coat:hero?fightMantle(root,body):null};
 }

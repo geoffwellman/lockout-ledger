@@ -46,7 +46,7 @@ function instruction(run, clearOfStamp) {
     case 'object':
       if (!run.fight.inRange) return 'Close in!';
       return run.fight.parried ? 'Shield earned • Strike!' : 'Strike now!';
-    case 'strike': return ['', 'One seal broken', run.hard ? 'Final clause • Three attacks' : 'Last seal • Dodge twice', run.health === 3 ? 'Flawless appeal!' : 'Case dismissed!'][run.hits];
+    case 'strike': return ['', 'One seal broken', run.hard ? 'Final clause • Four attacks' : 'Final clause • Three attacks', run.health === 3 ? 'Flawless appeal!' : 'Case dismissed!'][run.hits];
     case 'hit': return run.blocked ? 'Insurance paid out' : 'Appeal denied';
     case 'late': return 'Too late!';
     case 'lost': return 'Out of appeals';
@@ -58,7 +58,7 @@ export function createMatchHud(hud, setHard) {
   ring.className = 'match-hud';
   ring.innerHTML = `
     <div class="match-score">
-      ${fighter('challenger', 'Incognito', 'P1')}
+      ${fighter('challenger', 'The Revoked', 'P1')}
       <div class="match-vs">VS</div>
       ${fighter('terms', 'Terms of Service', 'CPU')}
       <div class="match-insured" hidden>
@@ -125,7 +125,11 @@ export function createMatchHud(hud, setHard) {
     const start = stage === 'ready' || stage === 'lost';
     mode.hidden = !start;
     mode.setAttribute('aria-pressed',String(run.hard));
-    record.hidden = !start;
+    record.hidden = !start && stage!=='roll';
+    if(stage==='roll'){
+      const phase=['I  ·  Fine print','II  ·  Enforcement','III  ·  Final notice'][run.hits];
+      record.textContent=phase+'   /   '+(fight.index+1)+' of '+fight.sequence.length;
+    }
     if (start) {
       const best = run.best.get(run.hard);
       record.textContent = best ? 'Best · '+best.toFixed(2)+'s' : run.hard ? 'Hard · Faster combos' : 'Normal · Three seals';
