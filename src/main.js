@@ -7,6 +7,7 @@ import { engineerReply, Petition, replyText, reviewVerdict } from './appeal.js';
 import { createSideQuest } from './side/controller.js';
 import { cloutQuips, cloutRank, cloutRanks } from './cloutQuips.js';
 import { once, track, watchGame } from './telemetry.js';
+import { RETURN_TRAVEL } from './world/pneumatic.js';
 import { CRATE_COOLDOWN, PRESSURE, pressureAt } from './world/clockwork.js';
 import { WorkhouseAssets } from './world/workhouseAssets.js';
 import { WorkhouseAudio } from './audio/workhouseAudio.js';
@@ -1156,11 +1157,16 @@ async function boot() {
   pressureTrack.style.setProperty('--high', PRESSURE.high*100+'%');
   let dmStatus = '';
   let chargeTime = 0;
+  const replyAt = 4.35;
+  const landedAt = replyAt + RETURN_TRAVEL;
+  const telegramDuration = 4.3;
   let transit = 0;
   const inGreen = () => world.dmPressure >= PRESSURE.low && world.dmPressure <= PRESSURE.high;
 
   function primeTube() {
     dmBusy = true;
+    quietQueue();
+    lookPointer = null;
     world.chaseReceipt = world.approachCounter = false;
     stampBanner.classList.remove('visible');
     if (freeReply) {
@@ -1174,7 +1180,7 @@ async function boot() {
     pressureTrack.hidden = false;
     pressureTrack.firstElementChild.style.left = '0%';
     audio.playUiBrassClick();
-    world.setDmTubeStatus('BUILDING PRESSURE', dmCaseOpen ? 'HIT GREEN TO DELIVER PROOF' : 'HIT GREEN FOR A REPLY', '#fbbf24');
+    world.setDmTubeStatus('CHARGING', dmCaseOpen ? 'HIT GREEN TO DELIVER PROOF' : 'HIT GREEN FOR A REPLY', '#fbbf24');
     updatePleaButtonUI();
   }
 
@@ -1186,8 +1192,9 @@ async function boot() {
     dmAttempts++;
     dmStatus = dmCaseOpen
       ? (priority ? 'Proof delivered · 3/3' : 'Missed the review window')
-      : (priority ? 'Priority DM · In-game reply secured' : 'Standard post sent');
+      : (priority ? 'Priority DM · Reply secured' : 'Standard post sent');
     world.fireDmCapsule();
+    audio.playPressLatch();
     audio.playPneumaticWhoosh();
     if (priority) audio.playShardChime(2);
     world.setDmTubeStatus(priority ? 'PRIORITY POST' : 'STANDARD POST', dmCaseOpen ? 'CASE 403 • 3 ATTACHMENTS' : 'CAPSULE SENT TO DEVREL', priority ? '#34d399' : '#fbbf24');
@@ -1203,6 +1210,9 @@ async function boot() {
       world.dmPressure = pressureAt(chargeTime);
       pressureTrack.firstElementChild.style.left = world.dmPressure*100+'%';
       if (before !== inGreen()) {
+        world.setDmTubeStatus(inGreen() ? 'FIRE NOW' : 'CHARGING',
+          dmCaseOpen ? 'HIT GREEN TO DELIVER PROOF' : 'HIT GREEN FOR A REPLY',
+          inGreen() ? '#34d399' : '#fbbf24');
         if (inGreen()) audio.playDmTypingTick();
         updatePleaButtonUI();
       }
@@ -1224,7 +1234,14 @@ async function boot() {
     }
     // Hold the actual message on the same pause-aware clock as the capsule.
     if (pendingReply) {
-      if (transit < 8.65) return;
+      if (telegram.hidden && transit >= landedAt) {
+        telegram.hidden = false;
+        world.readingReply = true;
+        audio.playPressLatch();
+        updatePleaButtonUI();
+        world.setDmTubeStatus('DEVREL POST', dmStatus.toUpperCase(), '#ffbd66');
+      }
+      if (transit < landedAt + telegramDuration) return;
       telegram.hidden = true;
       world.readingReply = false;
       audio.softenHall(false);
@@ -1244,9 +1261,8 @@ async function boot() {
       world.setDmTubeStatus('TYPING…', 'A HUMAN IS TYPING…', '#34d399');
       dmStatus = dmCaseOpen ? 'Forum thread verified…' : 'Engineer typing…';
       audio.softenHall(true);
-      world.readingReply = true;
     }
-    if (transit >= 4.35) {
+    if (transit >= replyAt) {
       const reviewing = dmCaseOpen && priority && collectedShards === 3;
       if (priority || Math.random() < dmOdds()) {
         pendingReply = reviewing ? reviewVerdict(petition) : engineerReply(stalledReplies);
@@ -1254,9 +1270,8 @@ async function boot() {
         hudObjective.textContent = 'Read the engineer’s reply.';
         document.getElementById('telegram-source').textContent = dmStatus;
         document.getElementById('telegram-text').textContent = replyText[pendingReply];
-        telegram.hidden = false;
-        world.setDmTubeStatus('DEVELOPER RELATIONS', dmStatus.toUpperCase(), '#ffbd66');
-        audio.playIntercomClick();
+        world.setDmTubeStatus('INCOMING', 'RETURN CHUTE 02', '#ffbd66');
+        audio.playPneumaticWhoosh();
         updatePleaButtonUI();
       } else {
         dmBusy = false;
@@ -1264,7 +1279,7 @@ async function boot() {
         audio.softenHall(false);
         dmGhostedCount++;
         audio.playDmGhosted();
-        world.setDmTubeStatus('LEFT ON SEEN • NO REPLY', '[E] RETRY OR FARM 10K CLOUT', '#f43f5e');
+        world.setDmTubeStatus('LEFT ON SEEN', 'RETRY OR EARN 10K CLOUT', '#f43f5e');
         triggerStamp(
           'DM_GHOSTED // SEEN_NO_REPLY',
           '“TYPING...” VANISHED — LEFT ON SEEN!',
@@ -1453,6 +1468,14 @@ async function boot() {
       return;
     }
 
+    if (dmBusy && world.readingReply) {
+      pleaKeyHint.textContent = '[E / SPACE] • DM–403';
+      pleaLabel.textContent = 'Close telegram';
+      pleaSub.textContent = dmStatus;
+      btnPlead.classList.add('ready');
+      return;
+    }
+
     if (world.dmPressure != null) {
       pleaKeyHint.textContent = '[E / SPACE]  •  PRESS AGAIN';
       pleaLabel.textContent = inGreen() ? 'Fire now!' : 'Fire in green';
@@ -1472,9 +1495,9 @@ async function boot() {
 
     if ((nearDm && canSendDm()) || dmBusy) {
       pleaKeyHint.textContent = pendingReply ? 'INCOMING TELEGRAM' :
-        dmBusy ? 'CAPSULE IN TRANSIT...' : '[SPACE / E] • DM A GOOGLER TUBE';
+        dmBusy ? 'CAPSULE IN TRANSIT...' : '[SPACE / E] • PNEUMATIC POST';
       pleaLabel.textContent = dmBusy
-        ? dmStatus
+        ? (pendingReply ? 'Return chute 02 ↓' : dmStatus)
         : freeReply ? 'Priority DM · In-game reply' : `${dmGhostedCount ? 'Retry DM' : 'DM an engineer'} · ${Math.round(100*dmOdds())}% reply`;
       pleaSub.textContent = dmBusy
         ? (dmCaseOpen ? 'Evidence review · Case 403' : pendingReply ? 'Developer Relations · DM–403' : 'Waiting for a human reply…')
@@ -1576,6 +1599,7 @@ async function boot() {
     if (!started || paused || questActive || perksDialog.open || dossierDialog.open || lookupDialog.open || caseDialog.open || pleaBusy || world.cinematic) return;
     if (dmBusy) {
       if (world.dmPressure != null) launchCapsule();
+      else if (world.readingReply) transit = landedAt + telegramDuration;
       return;
     }
     turnTarget = null;
@@ -1992,7 +2016,7 @@ async function boot() {
   let lookPointer = null;
   let lastDragX = 0;
   let lastDragY = 0;
-  const canLook = () => started && !perksDialog.open && !questActive && !world.cinematic &&
+  const canLook = () => started && !dmBusy && !perksDialog.open && !questActive && !world.cinematic &&
     !paused && !dossierDialog.open && !caseDialog.open && !lookupDialog.open;
 
   document.addEventListener('mousemove', (e) => {
@@ -2356,7 +2380,9 @@ async function boot() {
       return;
     }
     advanceTube(dt);
+    if (world.usingPost !== dmBusy) document.body.classList.toggle('posting',dmBusy);
     world.usingPost = dmBusy;
+    world.dmReplyAnim = pendingReply ? transit - replyAt : -1;
     if (world.receipt.visible || !receiptMeter.hidden) {
       const catching = receiptActive();
       const snatch = catching && world.receipt.ready && !world.chaseReceipt;
