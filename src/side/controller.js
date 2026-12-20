@@ -66,7 +66,7 @@ export function createSideQuest(world,onExit,onWin) {
     if (won) {
       byId('grade').textContent=run.grade;
       byId('time').textContent=(run.hard?'Hard':'Normal')+' · '+run.finishTime.toFixed(2)+'s · Best '+run.best.get(run.hard).toFixed(2)+'s';
-      byId('record').textContent=run.spotted+' spotted  /  '+run.perfects+' stamped  /  '+run.health+(run.health===1?' appeal left':' appeals left');
+      byId('record').textContent=run.returns+' returned  /  '+run.perfects+' stamped  /  '+run.health+(run.health===1?' appeal left':' appeals left');
     }
   }
 
@@ -132,7 +132,11 @@ export function createSideQuest(world,onExit,onWin) {
   return {
     get run() { return run; },
     enter() {
-      if(run.stage==='won') run=new AfterHours(world.audio,onWin);
+      if(run.stage==='won') {
+        const best=run.best;
+        run=new AfterHours(world.audio,onWin);
+        run.best=best;
+      }
       document.body.classList.add('on-quest');
       hud.hidden=false;
       renderPass.scene=chamber.scene;

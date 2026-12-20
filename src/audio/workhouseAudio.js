@@ -723,6 +723,25 @@ export class WorkhouseAudio {
   /**
    * Pressurized Steampunk Steam-Hiss + Brass Ratchet Cogwheel Clicks during Crane Extension!
    */
+  playPressLatch() {
+    if (!this.ctx || this.muted) return;
+    const now=this.ctx.currentTime;
+    for(const [delay,hz] of [[0,910],[.084,483]]) {
+      const t=now+delay;
+      const tooth=this.ctx.createOscillator(), level=this.ctx.createGain();
+      tooth.type='triangle';
+      tooth.frequency.setValueAtTime(hz,t);
+      tooth.frequency.exponentialRampToValueAtTime(hz*.55,t+.045);
+      level.gain.setValueAtTime(.14,t);
+      level.gain.exponentialRampToValueAtTime(.001,t+.085);
+      tooth.connect(level);
+      level.connect(this.master);
+      level.connect(this.reverbNode);
+      tooth.start(t);
+      tooth.stop(t+.09);
+    }
+  }
+
   playHydraulicCraneSequence() {
     this.ensureContext();
     if (!this.ctx || this.muted) return;

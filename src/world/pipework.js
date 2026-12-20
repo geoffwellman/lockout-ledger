@@ -9,6 +9,7 @@ export function pipework(world){
   const branch=fittings(scene,new T.CylinderGeometry(1,1,1,14),iron,false);
   const wheel=fittings(scene,new T.TorusGeometry(.21,.023,6,24),brass,false);
   const light=fittings(scene,new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xb9f6ff}),false);
+  const housing=fittings(scene,new T.BoxGeometry(),iron,false);
   const leaks=[];
   for(const side of [-1,1])for(const z of [-11.4,-.75,9.3,21.6,34.2,48.1]){
     const x=side*7.21;
@@ -19,10 +20,15 @@ export function pipework(world){
     branch(x-.07*side,5.33,z,.038,.26,.038,0,0,Math.PI/2);
     for(let i=0;i<3;i++)branch(x-.145*side,5.33,z,.014,.4,.014,i*Math.PI/3);
     for(const d of [-.26,-.18,.18,.26])flange(side*7.9,5.6,z+d,.157,.046,.157,Math.PI/2);
+    // Twin fluorescent strips sit inside a hood anchored to the masonry.
+    housing(side*7.365,4.43,z+1.43,.15,.39,1.78);
+    for(const dz of [-.81,.81]){
+      housing(side*7.54,4.43,z+1.43+dz,.66,.46,.092);
+    }
     for(const d of [-.11,.11])light(side*7.25,4.43+d,z+1.43,.065,.042,1.67);
     leaks.push([x,z]);
   }
-  flange.finish();branch.finish();wheel.finish();
+  housing.finish();flange.finish();branch.finish();wheel.finish();
   const tubes=light.finish(),m=new T.Object3D();
   const water=new T.MeshBasicMaterial({color:0xb7eaff,transparent:true,opacity:.43,depthWrite:false});
   const drops=new T.InstancedMesh(new T.SphereGeometry(1,6,4),water,leaks.length);

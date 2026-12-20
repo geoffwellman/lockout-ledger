@@ -30,7 +30,8 @@ import { addHallLights } from './hallLights.js';
 import { animateOverseer } from './overseerMotion.js';
 import { captureSkeletonRig } from './characterRig.js';
 import { bindDeveloper, animateDeveloper } from './queueActors.js';
-import { CRATE_COOLDOWN, buildModelLocks, buildLoudspeaker, buildEmitters, buildGramophone, buildCrate, buildPostalEngine, createAppealClock } from './clockwork.js';
+import { CRATE_COOLDOWN, buildModelLocks, buildLoudspeaker, buildEmitters, buildGramophone, buildCrate, createAppealClock } from './clockwork.js';
+import { postalEngine } from './pneumatic.js';
 import { Verdict } from './verdict.js';
 import { DenialPress } from './denialPress.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -155,6 +156,7 @@ export class WorkhouseWorld {
     this.pulse = { value: 1 }; // Normalised time since the last rejection, 1 at rest.
     this.visorFlash = 0;
     this.overseerRecoil = 0;
+    this.handover = null;
     this.fakeoutTimer = -1;
     this.cloutDispenseTimer = -1;
     this.cloutPassMode = false;
@@ -185,6 +187,7 @@ export class WorkhouseWorld {
     this.cloutPodiums = [];
     this.dmTube = null;
     this.dmCapsuleAnim = -1;
+    this.dmReplyAnim = -1;
     this.dmPressure = null;
     this.danceBeat = null;
     this.readingReply = false;
@@ -229,7 +232,7 @@ export class WorkhouseWorld {
     this.receipt = new ReceiptFlight(this.coronaTexture);
     this.scene.add(this.receipt);
     this.buildToSSweeperGates();
-    this.buildDevRelDmTube();
+    this.dmTube = postalEngine(this);
     this.buildViralCloutPodiums();
     this.buildEasterEggStations();
     this.buildAtmosphereParticles();
@@ -297,7 +300,7 @@ export class WorkhouseWorld {
     }
   }
 
-  get cinematic() { return this.rejecting || !!this.verdict.kind || this.hatch.descending; }
+  get cinematic() { return this.rejecting || !!this.handover || this.fakeoutTimer >= 0 || !!this.verdict.kind || this.hatch.descending; }
   get rejecting() { return this.press.active; }
 
   buildEnvironmentMap() {
@@ -1092,6 +1095,17 @@ export class WorkhouseWorld {
     this.scanner=new THREE.Mesh(new THREE.BoxGeometry(.057,.048,.011),
       new THREE.MeshBasicMaterial({color:0xffcaaa,toneMapped:false}));
     this.scanner.position.z=.022;
+    // Recess a hot pinhole in a travelling brass lens, parented to the
+    // same bone as the slit so a head turn cannot pull them apart.
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(.049,.013,6,20),
+      new THREE.MeshStandardMaterial({color:0x966439,roughness:.29,metalness:.78}));
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(.043,16,8),
+      new THREE.MeshBasicMaterial({color:0x510906}));
+    glass.scale.z=.55;
+    this.pupil = new THREE.Mesh(new THREE.CircleGeometry(.025,20),
+      new THREE.MeshBasicMaterial({color:0xffe5a5,toneMapped:false}));
+    this.pupil.position.z=.028;
+    this.scanner.add(bezel,glass,this.pupil);
     this.visorSlit.add(this.scanner);
     const optics = new THREE.Group();
     this.overseerBodyPivot.add(optics);
@@ -1758,7 +1772,7 @@ export class WorkhouseWorld {
       this.scene.add(g);
       this.sweepers.push({
         group: g,
-        tag,
+        beam, halo, tag,
         baseZ: sp.z,
         isHigh: sp.isHigh,
         halfWidth: half,
@@ -1812,6 +1826,12 @@ export class WorkhouseWorld {
     }
     this.shakeAmount = 0.42;
     this.velZ = knockbackStrength;
+  }
+
+  submitEvidence(duration, onVerify) {
+    if (this.press.ticket) this.press.ticket.visible = false;
+    this.handover = { remaining: duration, onVerify };
+    this.thirdPerson.deliver();
   }
 
   triggerAct3LadleFakeout(onComplete) {
@@ -1877,6 +1897,20 @@ export class WorkhouseWorld {
     this.bowlFill.intensity=.16;
     this.verdict.advance(dt);
     this.press.advance(dt);
+    // Keep the handoff, the ladle and the camera on the same simulation clock.
+    if (this.handover) {
+      const handover = this.handover;
+      const target = Math.atan2(this.playerPos.x, this.playerPos.z + 17.4);
+      const delta = target - this.yaw;
+      const blend = this.reducedMotion ? 1 : 1 - Math.exp(-9 * dt);
+      this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * blend;
+      this.pitch += (.16 - this.pitch) * blend;
+      handover.remaining -= dt;
+      if (handover.remaining <= 0) {
+        this.handover = null;
+        handover.onVerify();
+      }
+    }
     const shot = this.rejecting;
     const beat = this.press.time ?? 0;
     const focus = shot ? THREE.MathUtils.smoothstep(beat,-2.66,-1.62) * (1-THREE.MathUtils.smoothstep(beat,.92,1.64)) : 0;
@@ -1908,12 +1942,6 @@ export class WorkhouseWorld {
       if (wish.lengthSq() || this.isAtCounter()) this.approachCounter = false;
       else wish.set(-this.playerPos.x,0,-11.25-this.playerPos.z);
     }
-    if (this.dmPressure != null && !this.reducedMotion) {
-      const target = Math.atan2(this.playerPos.x-this.dmTube.pos.x,this.playerPos.z-this.dmTube.pos.z);
-      const delta = target-this.yaw;
-      this.yaw += Math.atan2(Math.sin(delta),Math.cos(delta)) * (1-Math.exp(-6*dt));
-      this.pitch = THREE.MathUtils.damp(this.pitch,0,6,dt);
-    }
     // Give the reveal a short look-down, leaving movement and reduced motion alone.
     if (this.thirdPartyCooldown > CRATE_COOLDOWN-.6 && !this.reducedMotion && !wish.lengthSq() && !shot) {
       const dx=this.playerPos.x-this.thirdPartyCrate.pos.x;
@@ -1928,14 +1956,14 @@ export class WorkhouseWorld {
       this.yaw += Math.atan2(Math.sin(offset),Math.cos(offset)) * (1-Math.exp(-8*dt));
       this.pitch = THREE.MathUtils.damp(this.pitch, .12, 8, dt);
     }
-    if (!this.cinematic && wish.lengthSq() > 0.001 && this.fakeoutTimer < 0) {
+    if (!this.cinematic && !this.usingPost && wish.lengthSq() > 0.001 && this.fakeoutTimer < 0) {
       wish.normalize();
       travel=this.stride.drive(wish,dt,inputState.sprint,isCrouching,this.chaseReceipt);
       this.playerPos.x += wish.x*travel;
       this.playerPos.z += wish.z*travel;
     }
 
-    const sliding=Math.abs(this.velZ)>.05 || Math.abs(this.velX)>.05;
+    const sliding=!this.usingPost && (Math.abs(this.velZ)>.05 || Math.abs(this.velX)>.05);
     let pushX=0, pushZ=0;
     if(sliding){
       const decay=Math.exp(-4.2*dt);
@@ -1993,8 +2021,10 @@ export class WorkhouseWorld {
 
     this.shakeAmount = Math.max(0, this.shakeAmount - dt * 1.5);
     if (this.reducedMotion) this.shakeAmount = 0;
-    const sx = (Math.random() - 0.5) * this.shakeAmount * 0.25;
-    const sy = (Math.random() - 0.5) * this.shakeAmount * 0.25;
+    // A short vertical kick, then a smaller return stroke. Sample the
+    // press clock so frame drops do not change the direction of impact.
+    const sx = shot ? .032*Math.sin(beat*35)*this.shakeAmount : (Math.random()-.5)*this.shakeAmount*.25;
+    const sy = shot ? -.17*Math.sin(beat*29)*this.shakeAmount : (Math.random()-.5)*this.shakeAmount*.25;
 
     this.camera.position.set(
       this.playerPos.x + sx,
@@ -2217,8 +2247,8 @@ export class WorkhouseWorld {
       for (const sw of this.sweepers) {
         // Knockback crosses the nearest gate while the ticket is still in
         // flight. Reveal its beam and warning only when control returns.
-        sw.group.visible = !shot;
-        if (shot) continue;
+        sw.group.visible = !this.cinematic && !this.usingPost;
+        if (!sw.group.visible) continue;
         const curX = sw.isHigh ? Math.sin(timeSec * sw.speed) * 1.1 : Math.sin(timeSec * sw.speed + sw.phase) * 2.45;
         const curZ = sw.baseZ + Math.cos(timeSec * 0.75 + sw.phase) * 1.25;
         sw.group.position.x = curX;
@@ -2244,7 +2274,7 @@ export class WorkhouseWorld {
           this.velZ = 14.5;
           this.shakeAmount = 0.32;
           this.audio.playSweeperKnockback();
-          callbacks?.onSweeperHit?.();
+          callbacks?.onSweeperHit?.(sw.isHigh);
         }
       }
     }
@@ -2256,9 +2286,7 @@ export class WorkhouseWorld {
         if (this.dmCapsuleAnim >= 1.8) this.dmCapsuleAnim = -1;
       }
       this.updatePost(dt);
-      this.dmTube.animate(timeSec, this.dmPressure, this.dmCapsuleAnim);
-      const pulse = 1 + Math.sin(timeSec * 4.2) * 0.055;
-      this.dmTube.floorRing.scale.set(pulse, pulse, 1);
+      this.dmTube.animate(timeSec, this.dmPressure, this.dmCapsuleAnim, this.dmReplyAnim);
     }
 
     for (const pod of this.cloutPodiums) {
@@ -2302,6 +2330,11 @@ export class WorkhouseWorld {
     this.discoLit=isDancing && !this.reducedMotion;
     animateOverseer(this,dt,timeSec,focus);
     this.press.pose();
+    // Hand off the tray prop to the bowl rig at the start of the verdict.
+    if (this.verdict.kind === 'denied' && this.press.ticket) {
+      this.droppedTicketGroup.visible = false;
+      this.press.returnSlab(this.verdict.elapsed);
+    }
     this.drivePress();
     this.flexLines();
 
@@ -2333,7 +2366,18 @@ export class WorkhouseWorld {
         o.shuffle=(l-r);
       }
       const march=this.verdict.march;
-      if(!o.isVip && march>=0 && this.verdict.escape<0){
+      if(!o.isVip && this.verdict.kind==='walkout' && march>=0){
+        // First track a column leaving the counter, then cut to the
+        // same formation at the gate. Never move a case's pickup point.
+        const row=Math.round(o.phase/.85/2);
+        const side=Math.sign(o.pos.x);
+        const exit=this.verdict.escape;
+        const elapsed=exit<0?march:exit;
+        o.group.position.set(side*(1.17+.54*(row%2)),0,
+          (exit<0 ? 2.8 : 57.5)-1.9*row+elapsed*2.65);
+        o.group.rotation.y=0;
+        o.march=march;
+      }else if(!o.isVip && march>=0 && this.verdict.escape<0){
         // Stage the moving crowd independently of saved collision positions.
         const t=Math.max(0,march-.011*(o.row+15));
         const lane=1.02+.96*(Math.round(o.phase/.85/2)%2);
@@ -2402,16 +2446,19 @@ export class WorkhouseWorld {
         // Send a wave of raised petitions from the counter to the rear.
         const delay = this.reducedMotion ? 0 : (o.pos.z+15)*.035;
         o.rally = o.march!=null || (this.rallyTime >= delay && this.rallyTime < delay+4.6);
+        const restored=this.verdict.kind==='restored' || this.verdict.kind==='collective';
+        const applause=restored && !o.isVip && this.verdict.elapsed>1.1+delay && o.march==null;
+        o.cheer=THREE.MathUtils.damp(o.cheer??0,applause?1:0,6,dt);
         animateDeveloper(o,dt,timeSec,this.playerPos,this.queueReaction,this.danceBeat,this.reducedMotion);
       }
       const show = visibleCards.includes(o);
       o.placardMat.opacity = THREE.MathUtils.damp(o.placardMat.opacity,show ? .96 : 0,9,dt);
       o.placard.visible = o.placardMat.opacity > .03;
       if (o.glow) {
-        const lit = o.signed || o.rally;
-        o.glow.material.opacity = (lit ? 1 : .12)*(1-o.placardMat.opacity);
+        const lit = o.signed || o.rally || o.cheer>.35;
+        o.glow.material.opacity = o.march!=null ? 0 : (lit ? 1 : .12)*(1-o.placardMat.opacity);
         o.glow.scale.setScalar(lit ? 1.42 : .32);
-        o.glow.material.color.setHex(lit ? 0x61ffff : 0xffffff);
+        o.glow.material.color.setHex(o.cheer>.35 ? 0xffce77 : lit ? 0x61ffff : 0xffffff);
       }
       if (this.stationsOpen && !this.cinematic && !this.receipt.visible && !inspectingCrate && d2 < closestDistSq) {
         closestDistSq = d2;
@@ -2435,6 +2482,17 @@ export class WorkhouseWorld {
 
     this.archiveLights(timeSec);
     this.thirdPerson.frame(this,dt,timeSec,closestOrphanObj?.pos);
+    if (this.usingPost) this.dmTube.frame(this.camera, this.dmCapsuleAnim);
+    // A crossed gate can sit between the shoulder camera and the player.
+    // Leave its floor stripe and posts visible when the beam would obscure them.
+    if (this.sweepersActive && !this.cinematic) {
+      for (const sw of this.sweepers) {
+        const z = sw.group.position.z;
+        const behind = (this.camera.position.z - z) * (this.playerPos.z - z) < 0;
+        const clear = Math.abs(this.playerPos.z - z) > .66;
+        sw.beam.visible = sw.halo.visible = sw.tag.visible = !(behind && clear);
+      }
+    }
     curtainCall(this,timeSec);
     this.inspect();
     this.groundCast();
@@ -2444,67 +2502,8 @@ export class WorkhouseWorld {
     this.hatch.afterRender();
   }
 
-  buildDevRelDmTube() {
-    const g = new THREE.Group();
-    const pos = new THREE.Vector3(6.85, 0, -11.5);
-    g.position.copy(pos);
-
-    g.rotation.y = -Math.PI/2;
-    const orbMat = new THREE.MeshStandardMaterial({
-      color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.5
-    });
-    const animate = buildPostalEngine(g,orbMat,this);
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x88eedd, transparent: true, opacity: .16,
-      roughness: .12, metalness: .13, depthWrite: false
-    });
-
-    // Tall Glass Pneumatic Tube shooting up through cathedral rafters
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 10.6, 20, 1, true), glassMat);
-    tube.position.y = 6.75;
-    g.add(tube);
-
-    const light = new THREE.PointLight(0x10b981, 14, 12, 1.4);
-    light.position.set(.5, 2.2, .88);
-    g.add(light);
-
-    // Glowing Emerald Floor Interaction Ring
-    const floorRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.95, 1.22, 32),
-      new THREE.MeshBasicMaterial({
-        color: 0x34d399,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.72,
-        depthWrite: false
-      })
-    );
-    floorRing.rotation.x = -Math.PI / 2;
-    floorRing.position.set(0, .035, 1.2);
-    g.add(floorRing);
-
-    const statusSprite = this.makeModelPlaqueSprite(
-      'DEVREL PNEUMATIC POST',
-      'DM AN ENGINEER  /  HIT GREEN FOR A REPLY',
-      '#10b981'
-    );
-    statusSprite.position.set(0, 3.17, .42);
-    statusSprite.scale.set(2.95, 0.78, 1);
-    g.add(statusSprite);
-
-    this.scene.add(g);
-    this.dmTube = { group: g, pos, animate, orbMat, light, floorRing, statusSprite };
-  }
-
   setDmTubeStatus(title, sub, hex = '#10b981') {
-    if (!this.dmTube) return;
-    this.dmTube.statusSprite.material.map?.dispose();
-    this.dmTube.statusSprite.material.map = this.makeModelPlaqueTexture(title, sub, hex);
-    this.dmTube.statusSprite.material.needsUpdate = true;
-    const c = new THREE.Color(hex);
-    this.dmTube.orbMat.color.copy(c);
-    this.dmTube.orbMat.emissive.copy(c);
-    this.dmTube.light.color.copy(c);
+    this.dmTube.status(title, sub, hex);
   }
 
   fireDmCapsule() {

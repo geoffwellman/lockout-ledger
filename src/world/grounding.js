@@ -5,7 +5,7 @@ import * as T from 'three';
 export function bootShadows(world) {
   const {smoothstep}=T.MathUtils;
   const material=world.contactShade.clone();
-  material.opacity=.83;
+  material.opacity=.91;
   const batch=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),material,64);
   batch.frustumCulled=false;
   batch.count=0;
@@ -41,9 +41,9 @@ export function bootShadows(world) {
       const lift=smoothstep(Math.min(heel.y-.064,tip.y),.04,.26);
       const yaw=Math.atan2(tip.x-heel.x,tip.z-heel.z);
       const size=fade*(1-lift);
-      if(size>.01)shadow(x,y,z,yaw,.39*size,.66*size);
+      if(size>.01)shadow(x,y,z,yaw,.36*size,.62*size);
       const spread=fade*(1-.81*lift);
-      shadow(x,y,z,yaw,.62*spread,.97*spread);
+      shadow(x,y,z,yaw,.69*spread,1.09*spread);
     }
   }
   return ()=>{

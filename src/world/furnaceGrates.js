@@ -119,9 +119,46 @@ export function furnaceGrates(world){
   }
   for(const batch of [grate,lining,studs,pipes,casings,coals,strips])batch.finish();
   const spin=impellers(root,steel);
+  // One point batch for all six furnaces. Cinders rise through the slots
+  // in staggered bursts and cool to dull red before turning to ash.
+  const rand=randomStream(1924);
+  const ids=[];
+  for(const z of gratePositions)for(let i=0;i<(world.mobile?12:30);i++){
+    ids.push((Math.floor(rand()*12)-5.5)*.146,rand(),z+rand()*.7-.35);
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(ids,3));
+  const uniforms={clock:{value:0},height:{value:1}};
+  const cinders=new T.Points(geometry,new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      uniform float clock,height;
+      varying float heat;
+      void main(){
+        float seed=position.y;
+        float t=fract(clock*(.39+seed*.37)+seed*37.);
+        float rise=t*(1.5-.6*t);
+        vec3 p=vec3(position.x+.14*t*sin(17.*t+seed*51.),rise*(.42+seed*seed*1.6),position.z+.16*t*t);
+        vec4 mv=modelViewMatrix*vec4(p,1.);
+        heat=(1.-smoothstep(.13,.83,t))*smoothstep(.0,.06,t)*(.58+.42*sin(seed*86.+clock*4.));
+        gl_Position=projectionMatrix*mv;
+        gl_PointSize=clamp(height*.017/max(1.,-mv.z),1.,8.);
+      }`,
+    fragmentShader:`
+      varying float heat;
+      void main(){
+        vec2 uv=gl_PointCoord-.5;
+        float glow=1.-smoothstep(.03,.48,length(uv*vec2(1.6,1.)));
+        gl_FragColor=vec4(2.9,.44+.82*heat,.065,heat*glow);
+      }`
+  }));
+  cinders.visible=!world.reducedMotion;
+  root.add(cinders);
   return time=>{
     root.visible=!world.vipCarpetGroup.visible;
     if(!root.visible || world.reducedMotion)return;
+    uniforms.clock.value=time;
+    uniforms.height.value=world.canvas.height;
     spin(time);
     const heat=.96+.1*Math.sin(4.3*time)+.042*Math.sin(10.8*time);
     fuel.color.setScalar(heat*1.55);
