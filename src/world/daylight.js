@@ -85,6 +85,12 @@ const impact = /* glsl */ `
     outgoingLight*=.68+.32*smoothstep(.015,.45,wp.y);
   #endif
   if(uPulse < 1.) {
+    // The alarm trips in relay order along the two walls. The leading
+    // white-hot pressure front below is much faster than the red decay.
+    float relay=uPulse*82.-(floor((wp.z+22.)/6.5)*6.5);
+    float alarm=smoothstep(-2.,3.,relay)*(1.-smoothstep(6.,28.,relay))*(1.-smoothstep(.78,1.,uPulse));
+    float falloff=1./(1.+.38*abs(wp.y-4.26)+.42*(8.-min(8.,abs(wp.x))));
+    outgoingLight+=alarm*falloff*vec3(1.17,.025,.006)*(.25+diffuseColor.rgb);
     vec3 delta = wp - die;
     float distanceToDie = length(delta);
     float front = distanceToDie - waveRadius();
@@ -218,7 +224,7 @@ export function airPass(world) {
   }
   const pass = new ShaderPass({
     uniforms:{
-      sunDepth:{value:null}, sunVP:{value:null},
+      airTime:{value:0}, sunDepth:{value:null}, sunVP:{value:null},
       tDiffuse:{value:null}, depth:{value:null}, invProjection:{value:null},
       eye:{value:null}, dimensions:{value:new T.Vector2()}, basement:{value:false}
     },
@@ -232,6 +238,7 @@ export function airPass(world) {
       uniform highp sampler2DShadow sunDepth;
       uniform vec2 dimensions;
       uniform bool basement;
+      uniform float airTime;
       ${aperture}
       vec3 positionAt(vec2 uv){
         vec4 p=invProjection*vec4(uv*2.-1.,texture2D(depth,uv).r*2.-1.,1.);
@@ -273,6 +280,9 @@ export function airPass(world) {
             reach=clamp(max(limits.x,limits.y),start,reach)-start;
           }
         }
+        // Slowly drifting pockets of steam break up the shafts without
+        // another noise fetch for every sample along the ray.
+        float drift=sin(airTime*.41)*.32;
         float light=0.;
         const int samples=${world.mobile ? 9 : 26};
         for(int i=0;i<samples;i++){
@@ -294,10 +304,10 @@ export function airPass(world) {
             // shafts keep their shape when the player walks underneath.
             vec2 windowHit=intercept(q);
             float row=abs(mod(windowHit.y-9.1,1.1)-.55);
-            float clearStrip=1.-smoothstep(.10,.35,row);
+            float clearStrip=1.-smoothstep(.08,.37,abs(row+.17*drift));
             float west=smoothstep(1.8,3.8,q.y)*(1.-smoothstep(-3.5,-.8,q.x));
             float bank=smoothstep(-16.,-9.,q.z)*(1.-smoothstep(1.,6.,q.z));
-            float density=mix(1.,.27+4.6*clearStrip,west*bank);
+            float density=mix(1.,.28+(5.4+drift)*clearStrip,west*bank);
             float beam=bayTransmission(windowHit.x)*glazing(windowHit,.12);
             light+=beam*visible*density*exp(-.072*(q.x+8.33))*(1.-smoothstep(7.95,8.4,abs(q.x)));
           }
@@ -307,7 +317,7 @@ export function airPass(world) {
         vec2 r=vec2(clamp(60./dist,2.,14.))/dimensions;
         float ao=contact(p,vec2(r.x,0.))+contact(p,vec2(0.,r.y));
         ${world.mobile ? '' : 'ao+=contact(p,r*.49)+contact(p,vec2(r.x,-r.y)*.49);'}
-        col*=1.-min(.68,ao*.39);
+        col*=1.-min(.68,ao*.46);
         // Keep the cold skylight in shadow and the low sun on the brass.
         float shade=1.-smoothstep(.0,.24,col.g);
         col+=vec3(.0017,.0036,.0065)*shade;
@@ -324,6 +334,7 @@ export function airPass(world) {
   const render=pass.render.bind(pass);
   pass.render=(renderer,write,read,...rest)=>{
     const camera=composer.passes[0].camera;
+    pass.uniforms.airTime.value=world.reducedMotion ? 0 : world.dust.material.uniforms.time.value;
     pass.uniforms.basement.value=camera!==world.camera;
     if(!world.mobile){
       pass.uniforms.sunDepth.value=world.hallSun.shadow.map?.depthTexture;

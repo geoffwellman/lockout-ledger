@@ -774,3 +774,44 @@ body.playing #stamp-banner.receipt-outcome.visible { top:auto; transform: rotate
   #stamp-banner.verification .stamp-frame { padding: .3rem .6rem; }
   #stamp-banner.verification .stamp-headline { font-size: 1rem; }
 }
+
+#player-record {
+  border-block: 1px solid #66899a66;
+  padding: .7rem 0;
+  margin: .7rem 0;
+  font: .92rem/1.35 var(--font-prose);
+  color: #c5d1db;
+}
+#player-record summary { color: #ffdc97; cursor: pointer; font-weight: 700; }
+#earned-count { float: right; font-family: var(--font-telemetry); color: #9ed6e5; }
+#daily-job { display: block; margin-top: .2rem; color: #c6ebf6; font-size: .88rem; }
+#player-record p { margin: .5rem 0; }
+#cloak-choices:not([hidden]) { display:flex; gap:.35rem; flex-wrap:wrap; }
+#cloak-choices button { border:1px solid var(--dye); background:#07131a; color:#fff; padding:.4rem .6rem; min-height:44px; cursor:pointer; }
+[data-cloak=ash] { --dye:#b2beca; }
+[data-cloak=rust] { --dye:#ef8858; }
+[data-cloak=cobalt] { --dye:#699aff; }
+[data-cloak=gold] { --dye:#ffce70; }
+[data-cloak=signal] { --dye:#61ead2; }
+#cloak-choices button[aria-pressed=true] { background:var(--dye); color:#081319; }
+#cloak-choices button:disabled { color:#9aaaba; border-color:#384c5b; cursor:default; }
+#earned-stamps { list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr)); gap:.35rem; margin:.7rem 0; padding:0; }
+#earned-stamps li { border-left:2px solid #355465; padding:.35rem .5rem; color:#a9bfcd; background:#0a161f; }
+#earned-stamps li.earned { color:#93fbd4; border-color:currentColor; }
+#btn-open-dossier.new-stamp { border-color:#9af3de; box-shadow:inset 0 -3px #65d9b5; }
+#walkout[hidden] { display:none; }
+#walkout { width:100%; color:#a0ffdf; border-color:currentColor; }
+#walkout-ending { background:#10272b; border-left:3px solid #75e7cf; padding:.78rem; color:#effdfa; margin:.8rem 0; }
+#walkout-ending strong { color:#87edd6; }
+#walkout-ending p { margin:.4rem 0; }
+
+/* The dispatch camera gives the dial and the return chute the full frame. */
+body.posting :is(#mouse-hint,#voice-subtitle,#hud-top-left,#whisper-card,#reticle-wrap) {
+  visibility: hidden;
+}
+body.posting #bottom-controls { grid-template-columns: 1fr; }
+body.posting #mobile-dpad { display: none; }
+body.posting .plea-center { justify-self: center; }
+@media (max-height: 510px) {
+  body.posting #hud-top-right { visibility: hidden; }
+}

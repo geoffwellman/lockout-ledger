@@ -1,11 +1,13 @@
 import { reportByline, reportPlatform } from './reportSource.js';
 import { gramophone } from './audio/gramophone.js';
 import { burnTime, appealAt } from './world/receiptFlight.js';
+import { playerRecord } from './playerRecord.js';
 import { queueLine } from './world/queueLines.js';
 import { engineerReply, Petition, replyText, reviewVerdict } from './appeal.js';
 import { createSideQuest } from './side/controller.js';
 import { cloutQuips, cloutRank, cloutRanks } from './cloutQuips.js';
 import { once, track, watchGame } from './telemetry.js';
+import { RETURN_TRAVEL } from './world/pneumatic.js';
 import { CRATE_COOLDOWN, PRESSURE, pressureAt } from './world/clockwork.js';
 import { WorkhouseAssets } from './world/workhouseAssets.js';
 import { WorkhouseAudio } from './audio/workhouseAudio.js';
@@ -606,6 +608,8 @@ async function boot() {
   updateCorpusBadges(totalCorpusCount);
 
   const world = new WorkhouseWorld(canvas, assets, audio);
+  const career = playerRecord(world);
+  let cleanRun=true;
   // Reserve the actual control row, including wrapped text and safe-area insets.
   const controls=document.getElementById('bottom-controls');
   const measureControls=()=>{
@@ -768,9 +772,15 @@ async function boot() {
       clause:'Case dismissed. You defeated the Terms of Service.'
     };
     secrets.add(key);
+    career.award(key);
     document.getElementById('secret-count').textContent = String(secrets.size);
     document.getElementById('secret-' + key).textContent = found[key];
   }
+  for(const key of ['gramophone','crate','clause'])if(career.has(key)){
+    secrets.add(key);
+    document.getElementById('secret-'+key).textContent='✓ '+({gramophone:'Gramophone',crate:'Contraband crate',clause:'Terms of Service'})[key];
+  }
+  document.getElementById('secret-count').textContent=String(secrets.size);
   let denials = 0;
   function recordDenial() {
     denials++;
@@ -997,6 +1007,7 @@ async function boot() {
 
   function restoreAfterReview() {
     const collective = petition.stage === 'filed';
+    career.award(collective?'union':'human');
     humanOverrideWon = true;
     world.collectingSignatures = false;
     exhibit.hidden = true;
@@ -1025,6 +1036,26 @@ async function boot() {
 
     world.verdict.start(collective ? 'collective' : 'restored', showFinalDossier);
   }
+
+  // The walkout is a replayable ending. Return to the same petition,
+  // including its evidence, without pretending anyone granted access.
+  const walkout=document.getElementById('walkout');
+  walkout.addEventListener('click',()=>{
+    if(secrets.size!==3 || !started || world.cinematic || questActive || pleaBusy || dmBusy)return;
+    clearMovement();
+    quietQueue();
+    record.stop();
+    dossierDialog.close();
+    stampBanner.classList.remove('visible');
+    world.verdict.start('walkout',()=>{
+      career.award('walkout');
+      showFinalDossier();
+      const epilogue=document.getElementById('walkout-ending');
+      epilogue.hidden=false;
+      epilogue.scrollIntoView({block:'nearest'});
+    });
+  });
+  dossierDialog.addEventListener('close',()=>document.getElementById('walkout-ending').hidden=true);
 
   function showFinalDossier() {
     if (document.pointerLockElement) document.exitPointerLock();
@@ -1126,11 +1157,16 @@ async function boot() {
   pressureTrack.style.setProperty('--high', PRESSURE.high*100+'%');
   let dmStatus = '';
   let chargeTime = 0;
+  const replyAt = 4.35;
+  const landedAt = replyAt + RETURN_TRAVEL;
+  const telegramDuration = 4.3;
   let transit = 0;
   const inGreen = () => world.dmPressure >= PRESSURE.low && world.dmPressure <= PRESSURE.high;
 
   function primeTube() {
     dmBusy = true;
+    quietQueue();
+    lookPointer = null;
     world.chaseReceipt = world.approachCounter = false;
     stampBanner.classList.remove('visible');
     if (freeReply) {
@@ -1144,7 +1180,7 @@ async function boot() {
     pressureTrack.hidden = false;
     pressureTrack.firstElementChild.style.left = '0%';
     audio.playUiBrassClick();
-    world.setDmTubeStatus('BUILDING PRESSURE', dmCaseOpen ? 'HIT GREEN TO DELIVER PROOF' : 'HIT GREEN FOR A REPLY', '#fbbf24');
+    world.setDmTubeStatus('CHARGING', dmCaseOpen ? 'HIT GREEN TO DELIVER PROOF' : 'HIT GREEN FOR A REPLY', '#fbbf24');
     updatePleaButtonUI();
   }
 
@@ -1156,8 +1192,9 @@ async function boot() {
     dmAttempts++;
     dmStatus = dmCaseOpen
       ? (priority ? 'Proof delivered · 3/3' : 'Missed the review window')
-      : (priority ? 'Priority DM · In-game reply secured' : 'Standard post sent');
+      : (priority ? 'Priority DM · Reply secured' : 'Standard post sent');
     world.fireDmCapsule();
+    audio.playPressLatch();
     audio.playPneumaticWhoosh();
     if (priority) audio.playShardChime(2);
     world.setDmTubeStatus(priority ? 'PRIORITY POST' : 'STANDARD POST', dmCaseOpen ? 'CASE 403 • 3 ATTACHMENTS' : 'CAPSULE SENT TO DEVREL', priority ? '#34d399' : '#fbbf24');
@@ -1173,6 +1210,9 @@ async function boot() {
       world.dmPressure = pressureAt(chargeTime);
       pressureTrack.firstElementChild.style.left = world.dmPressure*100+'%';
       if (before !== inGreen()) {
+        world.setDmTubeStatus(inGreen() ? 'FIRE NOW' : 'CHARGING',
+          dmCaseOpen ? 'HIT GREEN TO DELIVER PROOF' : 'HIT GREEN FOR A REPLY',
+          inGreen() ? '#34d399' : '#fbbf24');
         if (inGreen()) audio.playDmTypingTick();
         updatePleaButtonUI();
       }
@@ -1194,7 +1234,14 @@ async function boot() {
     }
     // Hold the actual message on the same pause-aware clock as the capsule.
     if (pendingReply) {
-      if (transit < 8.65) return;
+      if (telegram.hidden && transit >= landedAt) {
+        telegram.hidden = false;
+        world.readingReply = true;
+        audio.playPressLatch();
+        updatePleaButtonUI();
+        world.setDmTubeStatus('DEVREL POST', dmStatus.toUpperCase(), '#ffbd66');
+      }
+      if (transit < landedAt + telegramDuration) return;
       telegram.hidden = true;
       world.readingReply = false;
       audio.softenHall(false);
@@ -1214,9 +1261,8 @@ async function boot() {
       world.setDmTubeStatus('TYPING…', 'A HUMAN IS TYPING…', '#34d399');
       dmStatus = dmCaseOpen ? 'Forum thread verified…' : 'Engineer typing…';
       audio.softenHall(true);
-      world.readingReply = true;
     }
-    if (transit >= 4.35) {
+    if (transit >= replyAt) {
       const reviewing = dmCaseOpen && priority && collectedShards === 3;
       if (priority || Math.random() < dmOdds()) {
         pendingReply = reviewing ? reviewVerdict(petition) : engineerReply(stalledReplies);
@@ -1224,9 +1270,8 @@ async function boot() {
         hudObjective.textContent = 'Read the engineer’s reply.';
         document.getElementById('telegram-source').textContent = dmStatus;
         document.getElementById('telegram-text').textContent = replyText[pendingReply];
-        telegram.hidden = false;
-        world.setDmTubeStatus('DEVELOPER RELATIONS', dmStatus.toUpperCase(), '#ffbd66');
-        audio.playIntercomClick();
+        world.setDmTubeStatus('INCOMING', 'RETURN CHUTE 02', '#ffbd66');
+        audio.playPneumaticWhoosh();
         updatePleaButtonUI();
       } else {
         dmBusy = false;
@@ -1234,7 +1279,7 @@ async function boot() {
         audio.softenHall(false);
         dmGhostedCount++;
         audio.playDmGhosted();
-        world.setDmTubeStatus('LEFT ON SEEN • NO REPLY', '[E] RETRY OR FARM 10K CLOUT', '#f43f5e');
+        world.setDmTubeStatus('LEFT ON SEEN', 'RETRY OR EARN 10K CLOUT', '#f43f5e');
         triggerStamp(
           'DM_GHOSTED // SEEN_NO_REPLY',
           '“TYPING...” VANISHED — LEFT ON SEEN!',
@@ -1423,6 +1468,14 @@ async function boot() {
       return;
     }
 
+    if (dmBusy && world.readingReply) {
+      pleaKeyHint.textContent = '[E / SPACE] • DM–403';
+      pleaLabel.textContent = 'Close telegram';
+      pleaSub.textContent = dmStatus;
+      btnPlead.classList.add('ready');
+      return;
+    }
+
     if (world.dmPressure != null) {
       pleaKeyHint.textContent = '[E / SPACE]  •  PRESS AGAIN';
       pleaLabel.textContent = inGreen() ? 'Fire now!' : 'Fire in green';
@@ -1442,9 +1495,9 @@ async function boot() {
 
     if ((nearDm && canSendDm()) || dmBusy) {
       pleaKeyHint.textContent = pendingReply ? 'INCOMING TELEGRAM' :
-        dmBusy ? 'CAPSULE IN TRANSIT...' : '[SPACE / E] • DM A GOOGLER TUBE';
+        dmBusy ? 'CAPSULE IN TRANSIT...' : '[SPACE / E] • PNEUMATIC POST';
       pleaLabel.textContent = dmBusy
-        ? dmStatus
+        ? (pendingReply ? 'Return chute 02 ↓' : dmStatus)
         : freeReply ? 'Priority DM · In-game reply' : `${dmGhostedCount ? 'Retry DM' : 'DM an engineer'} · ${Math.round(100*dmOdds())}% reply`;
       pleaSub.textContent = dmBusy
         ? (dmCaseOpen ? 'Evidence review · Case 403' : pendingReply ? 'Developer Relations · DM–403' : 'Waiting for a human reply…')
@@ -1546,6 +1599,7 @@ async function boot() {
     if (!started || paused || questActive || perksDialog.open || dossierDialog.open || lookupDialog.open || caseDialog.open || pleaBusy || world.cinematic) return;
     if (dmBusy) {
       if (world.dmPressure != null) launchCapsule();
+      else if (world.readingReply) transit = landedAt + telegramDuration;
       return;
     }
     turnTarget = null;
@@ -1757,6 +1811,7 @@ async function boot() {
       pleaBusy = true;
       audio.playVoice('plea_act3', { bus: 'player' });
       clearMovement();
+      if(cleanRun)career.award('clean');
       world.submitEvidence(instantForTest ? .08 : 2.1, () => {
         audio.playLadleFakeout();
         audio.playVoice('overseer_act3_tease', { bus: 'overseer' });
@@ -1961,7 +2016,7 @@ async function boot() {
   let lookPointer = null;
   let lastDragX = 0;
   let lastDragY = 0;
-  const canLook = () => started && !perksDialog.open && !questActive && !world.cinematic &&
+  const canLook = () => started && !dmBusy && !perksDialog.open && !questActive && !world.cinematic &&
     !paused && !dossierDialog.open && !caseDialog.open && !lookupDialog.open;
 
   document.addEventListener('mousemove', (e) => {
@@ -2220,7 +2275,8 @@ async function boot() {
       incognito.focus({preventScroll:true});
       updatePleaButtonUI();
     }, () => {
-      if (!quest.run.rewarded) recordSecret('clause');
+      recordSecret('clause');
+      if (quest.run.voidEnding) career.award('void');
       if (!quest.run.rewarded && !humanOverrideWon) {
         freeReply = true;
         if (dmCaseOpen) updateDmCase();
@@ -2230,7 +2286,7 @@ async function boot() {
       const score = quest.run.health;
       const post = quest.run.grade + '! I beat the Terms of Service in Antigravity 403 with ' +
         score + ' appeal' + (score === 1 ? '' : 's') + ' left and ' + quest.run.perfects +
-        '/3 payments stamped. Can you clear the basement without getting spotted? Built by @geoffwellman';
+        '/3 payments stamped. '+quest.run.returns+' scrolls returned. Can you clear the basement without getting spotted? Built by @geoffwellman';
       document.getElementById('quest-share').href = 'https://x.com/intent/tweet?text='+encodeURIComponent(post)+'&url='+encodeURIComponent(location.origin);
     });
     if (skipScan && quest.run.steps < 8) {
@@ -2241,6 +2297,7 @@ async function boot() {
     stampBanner.classList.remove('visible');
     record.stop();
     questActive = true;
+    quest.run.best=career.best;
     quest.enter();
   }
   incognito.addEventListener('click', startQuest);
@@ -2323,7 +2380,9 @@ async function boot() {
       return;
     }
     advanceTube(dt);
+    if (world.usingPost !== dmBusy) document.body.classList.toggle('posting',dmBusy);
     world.usingPost = dmBusy;
+    world.dmReplyAnim = pendingReply ? transit - replyAt : -1;
     if (world.receipt.visible || !receiptMeter.hidden) {
       const catching = receiptActive();
       const snatch = catching && world.receipt.ready && !world.chaseReceipt;
@@ -2375,6 +2434,8 @@ async function boot() {
       onShardCollected: (shard, outcome) => {
         turnTarget = null;
         collectedShards++;
+        if(outcome==='perfect')career.award('catch');
+        if(collectedShards===3)career.award('proof');
         shardCountEl.textContent = String(collectedShards);
         const row = document.getElementById(`shard-item-${shard.id}`);
         if (row) {
@@ -2406,6 +2467,7 @@ async function boot() {
         updatePleaButtonUI();
       },
       onSweeperHit: (high) => {
+        cleanRun=false;
         recordDenial();
         waitHours += 12;
         let cloutNote = '12 hours added to your wait.';

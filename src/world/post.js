@@ -86,11 +86,11 @@ export function postalProps(world) {
     }
     stampAge+=dt;
     printTime=printing ? Math.min(1.55,printTime+dt) : 0;
-    if(printer)printer.visible=typing && !world.rejecting;
+    if(printer)printer.visible=printing && !world.rejecting;
     if(box)box.visible=rallying && !typing && !world.rejecting && !world.humanOverride && !world.cloutPassMode;
     const item=printer?.visible ? printer : box?.visible ? box : null;
-    world.bowlRig.visible=!item;
-    world.bowlFill.intensity=item ? 0 : .16;
+    world.bowlRig.visible=!typing && !item;
+    world.bowlFill.intensity=world.bowlRig.visible ? .16 : 0;
     if(!item) return;
     const aspect=world.camera.aspect;
     const wide=aspect>1.23;

@@ -2,15 +2,28 @@ import * as T from 'three';
 import { randomStream } from './fittings.js';
 
 // Pattern cut from a faded twill, with the ink and the holes in the same UVs.
-function fabric(){
+const clothDyes={
+  ash:['#36383b','#cdc2ac','403'],rust:['#97361e','#ffcf84','403'],
+  cobalt:['#162e76','#a4ebff','404'],gold:['#9e6328','#fff3c2','VOID'],
+  signal:['#0d605a','#90ffdf','200']
+};
+function fabric(dye='ash'){
   const c=document.createElement('canvas');
   c.width=512;c.height=1024;
   const g=c.getContext('2d'), rand=randomStream(403);
-  g.fillStyle='#36383b'; g.fillRect(0,0,512,1024);
-  g.fillStyle='#cdc2ac';g.textAlign='center';
-  g.font='900 195px Arial';g.fillText('403',256,258,323);
-
-  g.fillStyle='#343536';
+  const [base,ink,mark]=clothDyes[dye];
+  g.fillStyle=base; g.fillRect(0,0,512,1024);
+  g.fillStyle=ink;g.textAlign='center';
+  g.font='900 195px Arial';g.fillText(mark,256,258,323);
+  if(dye!=='ash'){
+    for(const x of [27,475])g.fillRect(x,0,10,1024);
+    for(let i=0;i<3;i++){
+      g.beginPath();
+      g.moveTo(92,314+i*49);g.lineTo(256,400+i*49);g.lineTo(420,314+i*49);
+      g.lineWidth=15;g.strokeStyle=ink;g.stroke();
+    }
+  }
+  g.fillStyle=base;
   for(const x of [148,255,361])g.fillRect(x,101,5,164);
   for(let i=0;i<4600;i++)g.fillRect(80+rand()*350,105+rand()*168,rand()*5,rand()*3);
   const data=g.getImageData(0,0,c.width,c.height);
@@ -43,6 +56,15 @@ export function mantle(parent){
   const mat=new T.MeshStandardMaterial({map:fabric(),side:T.DoubleSide,alphaTest:.38,
     roughness:.98,envMapIntensity:.4});
   const cloth=new T.Mesh(geo,mat);
+  cloth.name='Petition cloak';
+  let current='ash';
+  cloth.userData.dye=name=>{
+    if(current===name)return;
+    current=name;
+    const previous=mat.map;
+    mat.map=fabric(name);
+    previous.dispose();
+  };
   cloth.frustumCulled=false;cloth.castShadow=cloth.receiveShadow=true;
   parent.add(cloth);
   // A chain of damped hinges down the back. Each strip has a fixed
@@ -53,7 +75,7 @@ export function mantle(parent){
   const {smoothstep,clamp}=T.MathUtils;
   const length=1.325/down;
   let last=-1;
-  return (wind,time,duck,hips,spine,turn,reduced)=>{
+  return (wind,time,duck,hips,spine,turn,reduced,strafe,plant,hit)=>{
     const dt=time-last;
     const reset=reduced || last<0 || dt>.19 || dt<0;
     last=time;
@@ -65,8 +87,9 @@ export function mantle(parent){
       for(let j=1;j<=down;j++){
         const t=j/down,r=rows[j],prev=rows[j-1];
         const wave=Math.sin(9*time-t*6);
-        const target=.079+duck*(.18+.69*t)+wind*(.31+.79*t+.18*wave*t);
-        const bend=-turn*(.17+.68*wind)*t+wind*.17*Math.sin(time*6-5*t);
+        const impulse=reduced?0:(.26*plant+.46*hit)*t*t;
+        const target=.079+impulse+duck*(.18+.69*t)+wind*(.31+.79*t+.18*wave*t);
+        const bend=(reduced?0:-.39*strafe*t*t)-turn*(.17+.68*wind)*t+wind*.17*Math.sin(time*6-5*t);
         if(reset){
           r.angle=target;r.sway=bend;r.velocity=r.spin=0;
           continue;
